@@ -1,5 +1,5 @@
 <launch>
   <!-- My Package launch file -->
-  <node pkg="move_base_simple_publisher" type="move_base_simple_publisher.py" name="move_base_simple_publisher" output="screen">
+  <node pkg="move_base_simple_publisher" type="move_base_simple_client.py" name="move_base_simple_publisher" output="screen">
   </node>
 </launch>
