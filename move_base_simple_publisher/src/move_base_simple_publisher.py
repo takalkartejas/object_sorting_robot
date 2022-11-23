@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import rospy                                     
 from geometry_msgs.msg import PoseStamped # messege type for the position of tiago robot  
 rospy.init_node('move_base_simple_publisher')      
