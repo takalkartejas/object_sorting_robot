@@ -9,6 +9,10 @@ pub = rospy.Publisher('/move_base_simple/goal', PoseStamped)
 rate = rospy.Rate(60)                   
 pose = PoseStamped()
 '''messege type is :- 
+gstd_msgs/Header header
+  uint32 seq
+  time stamp
+  string frame_id
 geometry_msgs/Pose pose
   geometry_msgs/Point position
     float64 x
@@ -19,7 +23,9 @@ geometry_msgs/Pose pose
     float64 y
     float64 z
     float64 w
+
 '''
+pose.header.frame_id = 'map'
 pose.pose.position.x = 0
 pose.pose.position.z = 0
 pose.pose.orientation.z = 0
