@@ -2,7 +2,7 @@
 import rospy                                     
 from geometry_msgs.msg import PoseStamped # messege type for the position of tiago robot  
 rospy.init_node('move_base_simple_publisher')      
-pub = rospy.Publisher('/move_base_simple/goal', PoseStamped) 
+pub = rospy.Publisher('move_base_simple/goal', PoseStamped) 
 
                                         
 
@@ -26,10 +26,10 @@ geometry_msgs/Pose pose
 
 '''
 pose.header.frame_id = 'map'
-pose.pose.position.x = 0
-pose.pose.position.z = 0
-pose.pose.orientation.z = 0
-pose.pose.orientation.w = 0          
+pose.pose.position.x = 0.0
+pose.pose.position.z = 0.0
+pose.pose.orientation.z = 0.0
+pose.pose.orientation.w = 0.75          
 #publish only one time              
 pub.publish(pose)                                       
         
