@@ -1,8 +1,8 @@
 #! /usr/bin/env python3
+#use rostopic list | grep -o -P '^.*(?=/feedback)' to list action servers
 import rospy
 import actionlib
-from move_base_msgs.msg import MoveBaseAction, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
-
+from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 def callback(feedback):
     print('Feedback received: ')
     print(feedback)
@@ -12,15 +12,15 @@ rospy.init_node('move_base_simple_client')
 client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
 client.wait_for_server()
 
-goal = MoveBaseActionGoal()
+# use MoveBaseGoal instead of MoveBaseActionGoal
+Goal = MoveBaseGoal()
+Goal.target_pose.header.frame_id = 'map'
+Goal.target_pose.pose.position.x = -7.5
+Goal.target_pose.pose.position.y = 3.0
+Goal.target_pose.pose.orientation.z = 0.0
+Goal.target_pose.pose.orientation.w = 0.75
 
-goal.header.frame_id = 'map'
-goal.goal.target_pose.pose.position.x = -7.5
-goal.goal.target_pose.pose.position.x = 3.0
-goal.goal.target_pose.pose.position.x = 0.0
-goal.goal.target_pose.pose.position.x = 0.75
-
-client.send_goal(goal, feedback_cb = callback)
+client.send_goal(Goal, feedback_cb = callback)
 
 #rospy.sleep(5)
 #client.cancel_goal()
