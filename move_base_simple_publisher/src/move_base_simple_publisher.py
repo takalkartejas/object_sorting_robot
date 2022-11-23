@@ -2,12 +2,13 @@
 import rospy                                     
 from geometry_msgs.msg import PoseStamped # messege type for the position of tiago robot  
 rospy.init_node('move_base_simple_publisher')      
-pub = rospy.Publisher('move_base_simple/goal', PoseStamped) 
-
+pub = rospy.Publisher('/move_base_simple/goal', PoseStamped) 
+#rospy.Subscriber('/move_base_simple/goal', PoseStamped, subscriberCallback)
                                         
 
-rate = rospy.Rate(60)                   
-pose = PoseStamped()
+
+rate = rospy.Rate(0.5)                   
+Pose = PoseStamped()
 '''messege type is :- 
 gstd_msgs/Header header
   uint32 seq
@@ -25,11 +26,18 @@ geometry_msgs/Pose pose
     float64 w
 
 '''
-pose.header.frame_id = 'map'
-pose.pose.position.x = 0.0
-pose.pose.position.z = 0.0
-pose.pose.orientation.z = 0.0
-pose.pose.orientation.w = 0.75          
-#publish only one time              
-pub.publish(pose)                                       
+Pose.header.frame_id = 'map'
+Pose.pose.position.x = -7.0
+Pose.pose.position.y = 2.0
+Pose.pose.orientation.z = 0.0
+Pose.pose.orientation.w = 0.75          
+#publish only one time   
+counter = 0   
+while not rospy.is_shutdown():          # Create a loop that will go until someone stops the programm
+    if counter == 0:
+        pub.publish(Pose)
+        counter += 1                              
+    rate.sleep() 
+       
+                                     
         
