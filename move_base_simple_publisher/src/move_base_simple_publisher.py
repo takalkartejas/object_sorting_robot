@@ -27,8 +27,8 @@ geometry_msgs/Pose pose
 
 '''
 Pose.header.frame_id = 'map'
-Pose.pose.position.x = -7.0
-Pose.pose.position.y = 2.0
+Pose.pose.position.x = 2.5
+Pose.pose.position.y = -2.0
 Pose.pose.orientation.z = 0.0
 Pose.pose.orientation.w = 0.75          
 #publish only one time   

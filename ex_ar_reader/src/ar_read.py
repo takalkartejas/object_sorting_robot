@@ -1,11 +1,18 @@
 #! /usr/bin/env python
-
+import numpy
 import rospy
 from ar_track_alvar_msgs.msg import AlvarMarkers
 
 def callback(msg):
     # header1 = msg.markers[0]
     # print(header1)
+    # for i in numpy.size(msg.markers):
+    #     marker_id = msg.markers[i].id
+    #     x = msg.markers[i].pose.pose.position.x
+    #     y = msg.markers[i].pose.pose.position.y
+    #     z = msg.markers[i].pose.pose.position.z
+    #     print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z=' + str(z))
+
     marker_id = msg.markers[0].id
     x = msg.markers[0].pose.pose.position.x
     y = msg.markers[0].pose.pose.position.y
