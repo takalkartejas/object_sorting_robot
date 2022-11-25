@@ -1,0 +1,42 @@
+version: '2.4'
+services:
+  tiago-base:
+    container_name: aamr-tiago-sim
+    image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
+   # runtime: nvidia
+    environment:
+        ROS_IP: $ROS_IP
+        ROS_HOSTNAME: $ROS_HOSTNAME
+        ROS_MASTER_URI: $ROS_MASTER_URI
+        DISPLAY: $DISPLAY
+        QT_X11_NO_MITSHM: '1'
+        NVIDIA_VISIBLE_DEVICES: all
+        NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
+    network_mode: host
+    stdin_open: true
+    privileged: true
+    volumes:
+        - /tmp/.X11-unix:/tmp/.X11-unix
+        - $HOME/.Xauthority:/root/.Xauthority
+	-catkin_ws/src/aamr/tt-213268_tier3home/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/devel/tt-213268_tier3
+    command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=robo_lab/model.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3.0 -y 5.0 -z 0.0 -R 0.0 -P 0.0 -Y 0.0"
+
+  tiago-workspace:
+    container_name: aamr-tiago-workspace
+    image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
+    #runtime: nvidia
+    environment:
+        ROS_IP: $ROS_IP
+        ROS_HOSTNAME: $ROS_HOSTNAME
+        ROS_MASTER_URI: $ROS_MASTER_URI
+        DISPLAY: $DISPLAY
+        QT_X11_NO_MITSHM: '1'
+        NVIDIA_VISIBLE_DEVICES: all
+        NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
+    network_mode: host
+    stdin_open: true
+    privileged: true
+    volumes:
+        - /tmp/.X11-unix:/tmp/.X11-unix
+        - $HOME/.Xauthority:/root/.Xauthority
+    command: tail -f /dev/null
