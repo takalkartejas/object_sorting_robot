@@ -1,5 +1,5 @@
 <launch>
   <!-- My Package launch file -->
-  <node pkg="ex-ar_reader" type="ar_read.py" name="ar_read" output="screen">
+  <node pkg="ex_ar_reader" type="ar_read.py" name="ar_read" output="screen">
   </node>
 </launch>
