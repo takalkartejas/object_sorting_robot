@@ -5,17 +5,29 @@ import numpy as np
 import rospy
 from ar_track_alvar_msgs.msg import AlvarMarkers
 
-def callback(msg):
-    #this method will print all the markers that are visible to robot
-    print('\n') # to seperate distinct readings
+
+'''initialize all golbal variables here'''
+marker_id = []
+x = []
+y = []
+z = []
+
+#this method will print all the markers that are visible to robot
+def ar_pose_marker_callback(msg):
+    global marker_id 
+    global x
+    global y
+    global z
+    marker_id = []
+    x = []
+    y = []
+    z = []
     for i in range(np.size(msg.markers)):
-        marker_id = msg.markers[i].id
-        x = msg.markers[i].pose.pose.position.x
-        y = msg.markers[i].pose.pose.position.y
-        z = msg.markers[i].pose.pose.position.z
-        print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z=' + str(z))
-
-
+        marker_id += [msg.markers[i].id]
+        x += [msg.markers[i].pose.pose.position.x]
+        y += [msg.markers[i].pose.pose.position.y]
+        z += [msg.markers[i].pose.pose.position.z]
+        
 
 class LaserModel(object):
 
@@ -71,10 +83,15 @@ class LaserModel(object):
 
    
 if __name__ == '__main__':
-    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
+
+    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.init_node('go_to_aruco')
-    rospy.spin()
+    
 
     while(True):
-        print('im running')
-        sleep(1)
+        
+        if np.size(marker_id) > 1: # check if the array is not empty
+            print('\n') # to seperate distinct readings
+            print('id='+ str(marker_id[0]) +' x=' + str(x[0]) + ' y=' + str(y[0]) + ' z=' + str(z[0]))
+            sleep(1)
+    rospy.spin()
