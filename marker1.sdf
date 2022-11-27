@@ -1,0 +1,42 @@
+<?xml version="1.0" ?>
+<sdf version="1.4">
+  <model name="alvar_marker_1_cube">
+    <static>1</static>
+    <include name="bottom">
+      <uri>model://marker/alvar_marker_1</uri>
+      <pose>0 0 0   0 0 0</pose>
+      <static>1</static>
+    </include>
+
+    <include name="top">
+      <uri>model://marker/alvar_marker_1</uri>
+      <pose>0 0 0.05   0 0 0</pose>
+      <static>1</static>
+    </include>
+
+    <include name="left">
+      <uri>model://marker/alvar_marker_1</uri>
+      <pose>0 -0.025 0.025   1.57 0 0</pose>
+      <static>1</static>
+    </include>
+
+    <include name="right">
+      <uri>model://marker/alvar_marker_1</uri>
+      <pose>0 0.025 0.025   1.57 0 0</pose>
+      <static>1</static>
+    </include>
+
+    <include name="front">
+      <uri>model://marker/alvar_marker_1</uri>
+      <pose>-0.025 0 0.025   0 1.57 0</pose>
+      <static>1</static>
+    </include>
+
+    <include name="back">
+      <uri>model://marker/alvar_marker_1</uri>
+      <pose>0.025 0 0.025   0 1.57 0</pose>
+      <static>1</static>
+    </include>
+
+  </model>
+</sdf>
