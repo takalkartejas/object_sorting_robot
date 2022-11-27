@@ -76,8 +76,8 @@ def ar_pose_marker_callback(msg):
         y += [msg.markers[i].pose.pose.position.y]
         z += [msg.markers[i].pose.pose.position.z]
 
-# this function will move the robot initially approximately 1m from the marker
-def move_robot_movebase():
+#user will decide which marker to follow amongst all identified markers
+def decide_marker():
     global msg1
     marker_id = []
 
@@ -95,6 +95,10 @@ def move_robot_movebase():
     # if only 1 marker follow it
     else:
         id_ = msg1.markers[0]
+    return id_
+
+# this function will move the robot initially approximately 1m from the marker
+def move_robot_movebase():
     
     
     
