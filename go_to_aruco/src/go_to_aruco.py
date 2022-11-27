@@ -80,14 +80,24 @@ def ar_pose_marker_callback(msg):
 def move_robot_movebase():
     global msg1
     marker_id = []
+
+    # if muliple markers are present then ask which marker to follow
     if np.size(msg1.markers) > 1:
         print('following markers are identified')
+        #i in range of no. of markers
         for i in range(np.size(msg1.markers)): 
             marker_id += [msg1.markers[i].id]
             print('id:' + str(marker_id[i]) )
         print('enter which marker id to follow (int):')
         id_ = int(input())
         print('following marker id:- ' + str(id_))
+    
+    # if only 1 marker follow it
+    else:
+        id_ = msg1.markers[0]
+    
+    
+    
 
 
 if __name__ == '__main__':
@@ -99,8 +109,6 @@ if __name__ == '__main__':
         if msg1:
             #if marker is identified start moving the robot
             move_robot_movebase()
-            #It is to avoid repeating the above function
-            break
         else:
             print('markers not detected')
         sleep(1)
