@@ -82,13 +82,13 @@ class RobotMovement(object):
         pub.publish(vel)
 
     def robot_turn_left(self):
-        vel.angular.z = 0.5
+        vel.angular.z = 0.1
         vel.linear.x = 0
         print('turning left')
         pub.publish(vel)
 
     def robot_turn_right(self):
-        vel.angular.z = -0.5
+        vel.angular.z = -0.1
         vel.linear.x =0
         print('turning right')
         pub.publish(vel)
