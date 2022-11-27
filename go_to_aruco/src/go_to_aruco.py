@@ -8,7 +8,7 @@ from ar_track_alvar_msgs.msg import AlvarMarkers
 def callback(msg):
     #this method will print all the markers that are visible to robot
     print('\n') # to seperate distinct readings
-    for i in range(numpy.size(msg.markers)):
+    for i in range(np.size(msg.markers)):
         marker_id = msg.markers[i].id
         x = msg.markers[i].pose.pose.position.x
         y = msg.markers[i].pose.pose.position.y
@@ -71,7 +71,6 @@ class LaserModel(object):
 
    
 if __name__ == '__main__':
-    rospy.init_node('ar_read')
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
     rospy.init_node('go_to_aruco')
     rospy.spin()
