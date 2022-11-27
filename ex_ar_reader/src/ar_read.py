@@ -13,13 +13,6 @@ def callback(msg):
         z = msg.markers[i].pose.pose.position.z
         print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z=' + str(z))
 
-
-    # marker_id = msg.markers[0].id
-    # x = msg.markers[0].pose.pose.position.x
-    # y = msg.markers[0].pose.pose.position.y
-    # z = msg.markers[0].pose.pose.position.z
-    # print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z=' + str(z))
-
 rospy.init_node('ar_read')
 rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
 rospy.spin()
