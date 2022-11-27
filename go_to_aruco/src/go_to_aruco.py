@@ -4,10 +4,12 @@ from time import sleep
 import numpy as np
 import rospy
 from ar_track_alvar_msgs.msg import AlvarMarkers
+from geometry_msgs.msg import Twist  #messege for cmd_vel topic
 
 
 '''initialize all golbal variables here'''
 msg1 = 0
+vel = Twist()
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -148,6 +150,7 @@ if __name__ == '__main__':
 
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.init_node('go_to_aruco')
+    pub = rospy.Publisher('cmd_vel', Twist)
     #keep the node running using while loop
     while(True):
         if msg1:
