@@ -92,6 +92,7 @@ if __name__ == '__main__':
         
         if np.size(marker_id) > 1: # check if the array is not empty
             print('\n') # to seperate distinct readings
-            print('id='+ str(marker_id[0]) +' x=' + str(x[0]) + ' y=' + str(y[0]) + ' z=' + str(z[0]))
+            for i in range(np.size(marker_id)):
+                print('id='+ str(marker_id[i]) +' x=' + str(x[i]) + ' y=' + str(y[i]) + ' z=' + str(z[i]))
             sleep(1)
     rospy.spin()
