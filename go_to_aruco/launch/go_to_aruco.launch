@@ -1,0 +1,5 @@
+<launch>
+  <!-- My Package launch file -->
+  <node pkg="go_to_aruco" type="go_to_aruco.py" name="go_to_aruco" output="screen">
+  </node>
+</launch>
