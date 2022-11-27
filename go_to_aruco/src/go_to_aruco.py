@@ -9,7 +9,7 @@ from ar_track_alvar_msgs.msg import AlvarMarkers
 '''initialize all golbal variables here'''
 msg1 = 0
 
-
+''' this class handels all laser related functions'''
 class LaserModel(object):
 
     def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
@@ -62,6 +62,33 @@ class LaserModel(object):
 
         return(index1)
 
+''' this class handles all robot movement related functions'''
+class RobotMovement(object):
+    def __init__(self):
+        global vel
+        global pub
+
+    def robot_forward(self):
+        vel.linear.x = 0.2
+        vel.angular.z =0
+        pub.publish(vel)
+
+    def robot_stop(self):
+        vel.linear.x = 0
+        vel.angular.z =0
+        pub.publish(vel)
+
+    def robot_turn_left(self):
+        vel.angular.z = 0.5
+        vel.linear.x = 0
+        pub.publish(vel)
+
+    def robot_turn_right(self):
+        vel.angular.z = -0.5
+        vel.linear.x =0
+        pub.publish(vel)
+
+
 #this method will print all the markers that are visible to robot
 def ar_pose_marker_callback(msg):
     global msg1
@@ -98,10 +125,23 @@ def decide_marker():
     return id_
 
 # this function will move the robot initially approximately 1m from the marker
-def move_robot_movebase():
-    
-    
-    
+def move_robot_movebase(id_):
+    global msg1
+
+    for i in range(np.size(msg1.markers)):
+        if msg1.markers[i].id == id_:
+            marker_id = msg1.markers[i].id
+            x = msg1.markers[i].pose.pose.position.x
+            y = msg1.markers[i].pose.pose.position.y
+            z = msg1.markers[i].pose.pose.position.z
+            qx = msg1.markers[i].pose.pose.orientaion.x             
+            qy = msg1.markers[i].pose.pose.orientaion.y
+            qz = msg1.markers[i].pose.pose.orientaion.z
+            qw = msg1.markers[i].pose.pose.orientaion.w
+        
+        while y > 0.05:
+           robot_turn_left():
+        
 
 
 if __name__ == '__main__':
@@ -111,8 +151,11 @@ if __name__ == '__main__':
     #keep the node running using while loop
     while(True):
         if msg1:
+            #user will decide which marker to follow amongst all identified markers
+            id_ = decide_marker()
             #if marker is identified start moving the robot
-            move_robot_movebase()
+            move_robot_movebase(id_)
+            break
         else:
             print('markers not detected')
         sleep(1)
