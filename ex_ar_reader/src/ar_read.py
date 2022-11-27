@@ -1,4 +1,4 @@
-#! /usr/bin/env python3
+#! /usr/bin/env python
 import numpy
 import rospy
 from ar_track_alvar_msgs.msg import AlvarMarkers
