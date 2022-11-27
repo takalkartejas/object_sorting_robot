@@ -7,27 +7,8 @@ from ar_track_alvar_msgs.msg import AlvarMarkers
 
 
 '''initialize all golbal variables here'''
-marker_id = []
-x = []
-y = []
-z = []
+msg1 = 0
 
-#this method will print all the markers that are visible to robot
-def ar_pose_marker_callback(msg):
-    global marker_id 
-    global x
-    global y
-    global z
-    marker_id = []
-    x = []
-    y = []
-    z = []
-    for i in range(np.size(msg.markers)):
-        marker_id += [msg.markers[i].id]
-        x += [msg.markers[i].pose.pose.position.x]
-        y += [msg.markers[i].pose.pose.position.y]
-        z += [msg.markers[i].pose.pose.position.z]
-        
 
 class LaserModel(object):
 
@@ -81,18 +62,47 @@ class LaserModel(object):
 
         return(index1)
 
-   
+#this method will print all the markers that are visible to robot
+def ar_pose_marker_callback(msg):
+    global msg1
+    msg1 = msg
+    marker_id = []
+    x = []
+    y = []
+    z = []
+    for i in range(np.size(msg.markers)):
+        marker_id += [msg.markers[i].id]
+        x += [msg.markers[i].pose.pose.position.x]
+        y += [msg.markers[i].pose.pose.position.y]
+        z += [msg.markers[i].pose.pose.position.z]
+
+# this function will move the robot initially approximately 1m from the marker
+def move_robot_movebase():
+    global msg1
+    marker_id = []
+    if np.size(msg1.markers) > 1:
+        print('following markers are identified')
+        for i in range(np.size(msg1.markers)): 
+            marker_id += [msg1.markers[i].id]
+            print('id:' + str(marker_id[i]) )
+        print('enter which marker id to follow (int):')
+        id_ = int(input())
+        print('following marker id:- ' + str(id_))
+
+
 if __name__ == '__main__':
 
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.init_node('go_to_aruco')
-    
-
+    #keep the node running using while loop
     while(True):
-        
-        if np.size(marker_id) > 1: # check if the array is not empty
-            print('\n') # to seperate distinct readings
-            for i in range(np.size(marker_id)):
-                print('id='+ str(marker_id[i]) +' x=' + str(x[i]) + ' y=' + str(y[i]) + ' z=' + str(z[i]))
-            sleep(1)
+        if msg1:
+            #if marker is identified start moving the robot
+            move_robot_movebase()
+            #It is to avoid repeating the above function
+            break
+        else:
+            print('markers not detected')
+        sleep(1)
+ 
     rospy.spin()
