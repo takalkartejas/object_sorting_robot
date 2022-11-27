@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 import math
-import time
+from time import sleep
 import numpy as np
 import rospy
+
+rospy.init_node('go_to_aruco')
 
 class LaserModel(object):
 
@@ -59,3 +61,6 @@ class LaserModel(object):
    
 if __name__ == '__main__':
 
+    while(True):
+        print('im running')
+        sleep(1)
