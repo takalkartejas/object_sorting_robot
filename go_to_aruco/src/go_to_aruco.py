@@ -4,6 +4,57 @@ import time
 import numpy as np
 import rospy
 
+class LaserModel(object):
+
+    def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
+
+        # here the basic settings of your laser are defined
+        self.angle_min = angle_min
+        self.angle_max = angle_max
+        self.range_min = range_min
+        self.range_max = range_max
+        self.angle_inc = 0
+
+        # some more member variables that we use during execution
+        self.scan_data = scan_data
+    '''
+    Setter and getter methods for some member variables
+    '''
+
+    def set_angle_inc(self, angle_inc):
+        self.angle_inc = angle_inc
+
+    def get_angle_inc(self):
+        return self.angle_inc
+
+    def get_scan_length(self):
+        return len(self.scan_data)
+
+    '''
+    TODO: calculate the angle increment
+    '''
+
+    def calc_angle_inc(self):
+        angle_inc = (self.angle_max-self.angle_min)/ self.get_scan_length()
+        return angle_inc
+
+    '''
+    TODO: port your code from previous exercise
+    '''
+    def calc_closest_point(self):
+        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
+        minVal = mask_scan_data.min()
+        return(minVal)
+
+    def calc_index_of_closest_point(self):
+        index1 = 0
+        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
+        minVal = mask_scan_data.min()
+        for i in range (0, self.get_scan_length()-1):
+            if self.scan_data[i] == minVal:
+                index1 = i
+
+        return(index1)
 
    
 if __name__ == '__main__':
