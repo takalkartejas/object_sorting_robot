@@ -78,11 +78,13 @@ class RobotMovement(object):
     def robot_stop(self):
         vel.linear.x = 0
         vel.angular.z =0
+        print('stopping')
         pub.publish(vel)
 
     def robot_turn_left(self):
         vel.angular.z = 0.5
         vel.linear.x = 0
+        print('turning left')
         pub.publish(vel)
 
     def robot_turn_right(self):
@@ -112,20 +114,21 @@ def decide_marker():
     marker_id = []
 
     # if muliple markers are present then ask which marker to follow
-    if np.size(msg1.markers) > 1:
-        print('following markers are identified')
-        #i in range of no. of markers
-        for i in range(np.size(msg1.markers)): 
-            marker_id += [msg1.markers[i].id]
-            print('id:' + str(marker_id[i]) )
-        print('enter which marker id to follow (int):')
-        id_ = int(input())
-        print('following marker id:- ' + str(id_))
-    
-    # if only 1 marker follow it
-    else:
-        id_ = msg1.markers[0]
-    return id_
+    if msg1:
+        if np.size(msg1.markers) > 1:
+            print('following markers are identified')
+            #i in range of no. of markers
+            for i in range(np.size(msg1.markers)): 
+                marker_id += [msg1.markers[i].id]
+                print('id:' + str(marker_id[i]) )
+            print('enter which marker id to follow (int):')
+            id_ = int(input())
+            print('following marker id:- ' + str(id_))
+        
+        # if only 1 marker follow it
+        else:
+            id_ = msg1.markers[0]
+        return id_
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase(id_):
@@ -142,15 +145,14 @@ def move_robot_movebase(id_):
             qz = msg1.markers[i].pose.pose.orientation.z
             qw = msg1.markers[i].pose.pose.orientation.w
         
-    while y > 0.05:
+    if y > 0.05:
         move.robot_turn_left()
-        print('turning left')
-
-    while y < -0.05:
+        
+    elif y < -0.05:
         move.robot_turn_right()
         
-
-    move.robot_stop()
+    else:
+        move.robot_stop()
         
 
 
@@ -160,13 +162,18 @@ if __name__ == '__main__':
     rospy.init_node('go_to_aruco')
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     #keep the node running using while loop
+    id_ = 0
     while(True):
         if msg1:
-            #user will decide which marker to follow amongst all identified markers
-            id_ = decide_marker()
-            #if marker is identified start moving the robot
-            move_robot_movebase(id_)
-            break
+            if np.size(msg1.markers) > 0 :
+                #user will decide which marker to follow amongst all identified markers
+                if id_ == 0:
+                    id_ = decide_marker()
+                #if marker is identified start moving the robot
+                move_robot_movebase(id_)
+            else:
+                print('markers not detected')
+            
         else:
             print('markers not detected')
         sleep(1)
