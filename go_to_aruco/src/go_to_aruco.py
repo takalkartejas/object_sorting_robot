@@ -88,6 +88,7 @@ class RobotMovement(object):
     def robot_turn_right(self):
         vel.angular.z = -0.5
         vel.linear.x =0
+        print('turning right')
         pub.publish(vel)
 
 
@@ -129,20 +130,27 @@ def decide_marker():
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase(id_):
     global msg1
-
+    move = RobotMovement()
     for i in range(np.size(msg1.markers)):
         if msg1.markers[i].id == id_:
             marker_id = msg1.markers[i].id
             x = msg1.markers[i].pose.pose.position.x
             y = msg1.markers[i].pose.pose.position.y
             z = msg1.markers[i].pose.pose.position.z
-            qx = msg1.markers[i].pose.pose.orientaion.x             
-            qy = msg1.markers[i].pose.pose.orientaion.y
-            qz = msg1.markers[i].pose.pose.orientaion.z
-            qw = msg1.markers[i].pose.pose.orientaion.w
+            qx = msg1.markers[i].pose.pose.orientation.x             
+            qy = msg1.markers[i].pose.pose.orientation.y
+            qz = msg1.markers[i].pose.pose.orientation.z
+            qw = msg1.markers[i].pose.pose.orientation.w
         
-        while y > 0.05:
-           robot_turn_left():
+    while y > 0.05:
+        move.robot_turn_left()
+        print('turning left')
+
+    while y < -0.05:
+        move.robot_turn_right()
+        
+
+    move.robot_stop()
         
 
 
@@ -150,7 +158,7 @@ if __name__ == '__main__':
 
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.init_node('go_to_aruco')
-    pub = rospy.Publisher('cmd_vel', Twist)
+    pub = rospy.Publisher('servoing_cmd_vel', Twist)
     #keep the node running using while loop
     while(True):
         if msg1:
