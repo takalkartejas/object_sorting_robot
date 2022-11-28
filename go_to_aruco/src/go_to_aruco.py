@@ -208,7 +208,8 @@ def face_the_marker():
         faced_marker_counter += 1
 
     if faced_marker_counter % 10 == 0:
-        print('conter exceeded')
+        print('face_marker_counter exceeded')
+        faced_marker_counter = 1
         faced_marker = True
 
 # this function will move the robot initially approximately 1m from the marker
@@ -252,6 +253,7 @@ if __name__ == '__main__':
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
                 robot_moving_counter += 1
+                
                 #has the marker already been decided?
                 if marker_decided == False:
                 #if no then user will decide which marker to follow amongst all identified markers
@@ -259,12 +261,14 @@ if __name__ == '__main__':
 
                 #if not facing the marker face the marker
                 elif faced_marker == False: 
+                    robot_moving_counter = 0
                     face_the_marker()
-                elif moved_to_1m == False and x > 2:
+                elif moved_to_1m == False and x > 1.5:
                     move_robot_movebase()
-                    
-                elif robot_moving_counter > 10:
-                    faced_marker == True
+                #check if robot has stoped and then start turning
+                elif robot_moving_counter > 15:
+                    print('robot moving counter exceeded')
+                    faced_marker = False
                 else:
                     print('procastinating')
 
