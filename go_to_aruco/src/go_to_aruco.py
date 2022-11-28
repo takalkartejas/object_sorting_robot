@@ -29,8 +29,9 @@ marker_id = 0
 marker_decided = 0
 # flag indicating that robot is facing marker
 faced_marker = False
-faced_marker_counter = False
+faced_marker_counter = 0
 moved_to_1m = False
+robot_moving_counter = 0
 # the decided id
 id_ = 0
 #all data from amcl_pose topic
@@ -39,6 +40,8 @@ rob_y = 0
 rob_z = 0
 rob_qz = 0
 rob_qw = 0
+goal_y = 0
+goal_x = 0
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -124,7 +127,8 @@ class RobotMovement(object):
 
 
 def actioncallback(values):
-    global x #do nothing
+    global robot_moving_counter
+    robot_moving_counter = 0
     
 #callback function for amcl_pose topic
 def amcl_pose_callback(Pose):
@@ -165,7 +169,7 @@ def decide_marker():
         
         # if only 1 marker follow it
         else:
-            id_ = msg1.markers[0]
+            id_ = msg1.markers[0].id
             print('following marker id:- ' + str(id_))
             marker_decided = True
 
@@ -203,17 +207,19 @@ def face_the_marker():
         move.robot_stop()
         faced_marker_counter += 1
 
-    if faced_marker_counter % 5 == 0:
+    if faced_marker_counter % 10 == 0:
         print('conter exceeded')
         faced_marker = True
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
     
-    global rob_qw, rob_qz, rob_x, rob_y, x, moved_to_1m
+    global rob_qw, rob_qz, rob_x, rob_y, x, moved_to_1m, goal_x, goal_y
     # here the robot is already facing the marker
     # give it the position 1 m away in the direction it is looking at
-    move_dist = x - 1 # 1m away from the robot
+    print('x =' + str(x) )
+    move_dist = x - 1.5 # 1m away from the robot
+    print('move_dist=' + str(move_dist))
     angle = 2*math.acos(rob_qw)
     goal_x = math.cos(angle)*move_dist + rob_x
     goal_y = math.sin(angle)*move_dist + rob_y
@@ -245,6 +251,7 @@ if __name__ == '__main__':
         if msg1:
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
+                robot_moving_counter += 1
                 #has the marker already been decided?
                 if marker_decided == False:
                 #if no then user will decide which marker to follow amongst all identified markers
@@ -253,8 +260,11 @@ if __name__ == '__main__':
                 #if not facing the marker face the marker
                 elif faced_marker == False: 
                     face_the_marker()
-                elif moved_to_1m == False:
+                elif moved_to_1m == False and x > 2:
                     move_robot_movebase()
+                    
+                elif robot_moving_counter > 10:
+                    faced_marker == True
                 else:
                     print('procastinating')
 

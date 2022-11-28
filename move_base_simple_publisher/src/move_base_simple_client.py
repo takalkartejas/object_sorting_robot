@@ -15,7 +15,7 @@ client.wait_for_server()
 # use MoveBaseGoal instead of MoveBaseActionGoal
 Goal = MoveBaseGoal()
 Goal.target_pose.header.frame_id = 'map'
-Goal.target_pose.pose.position.x = -0.5
+Goal.target_pose.pose.position.x = -0.4
 Goal.target_pose.pose.position.y = 17.4
 Goal.target_pose.pose.orientation.z = 0
 Goal.target_pose.pose.orientation.w = 1
