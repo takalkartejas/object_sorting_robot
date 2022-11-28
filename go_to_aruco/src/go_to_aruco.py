@@ -27,6 +27,10 @@ marker_id = 0
 # This flag indicates that it is already decided which marker to follow
 #all the above global data is from that decided marker
 marker_decided = 0
+# flag indicating that robot is facing marker
+faced_marker = False
+faced_marker_counter = False
+moved_to_1m = False
 # the decided id
 id_ = 0
 #all data from amcl_pose topic
@@ -118,6 +122,10 @@ class RobotMovement(object):
         print('turning right')
         pub.publish(vel)
 
+
+def actioncallback(values):
+    global x #do nothing
+    
 #callback function for amcl_pose topic
 def amcl_pose_callback(Pose):
     global rob_x, rob_y, rob_z, rob_qz, rob_qw
@@ -126,8 +134,6 @@ def amcl_pose_callback(Pose):
     rob_z = Pose.pose.pose.position.z
     rob_qz = Pose.pose.pose.orientation.z
     rob_qw = Pose.pose.pose.orientation.w
-    print('hi')
-    print(rob_qw + rob_qz + rob_x)
 
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
@@ -155,13 +161,13 @@ def decide_marker():
             print('enter which marker id to follow (int):')
             id_ = int(input())
             print('following marker id:- ' + str(id_))
-            marker_decided = 1
+            marker_decided = True
         
         # if only 1 marker follow it
         else:
             id_ = msg1.markers[0]
             print('following marker id:- ' + str(id_))
-            marker_decided =1
+            marker_decided = True
 
 # This function will update the global values of the decided markers
 # it is called in a callback function and not the superloop 
@@ -182,41 +188,45 @@ def update_global_values():
 
 # this function will make the robot face the marker
 def face_the_marker():
-    global y
+    global y, faced_marker_counter, faced_marker
+    
         #object of the class Robot movement
     move = RobotMovement()
     #face towards the aruco marker
     if y > 0.05:
         move.robot_turn_left()
-        
+
     elif y < -0.05:
         move.robot_turn_right()
+
     else:
         move.robot_stop()
+        faced_marker_counter += 1
+
+    if faced_marker_counter % 5 == 0:
+        print('conter exceeded')
+        faced_marker = True
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
     
-    global qw, qz, rob_x, rob_y, x
+    global rob_qw, rob_qz, rob_x, rob_y, x, moved_to_1m
     # here the robot is already facing the marker
     # give it the position 1 m away in the direction it is looking at
     move_dist = x - 1 # 1m away from the robot
-    angle = 2*math.acos(qw)
-    goal_x = math.cos(angle)*move_dist
-    goal_y = math.sin(angle)*move_dist
-    
+    angle = 2*math.acos(rob_qw)
+    goal_x = math.cos(angle)*move_dist + rob_x
+    goal_y = math.sin(angle)*move_dist + rob_y
 
     Goal = MoveBaseGoal()
     Goal.target_pose.header.frame_id = 'map'
     Goal.target_pose.pose.position.x = goal_x
     Goal.target_pose.pose.position.y = goal_y
-    #Goal.target_pose.pose.orientation.z = -0.2
-    #Goal.target_pose.pose.orientation.w = 0.8
-    client.send_goal(Goal, feedback_cb = callback)
+    Goal.target_pose.pose.orientation.z = rob_qz
+    Goal.target_pose.pose.orientation.w = rob_qw
+    client.send_goal(Goal, feedback_cb = actioncallback)
+    moved_to_1m = True
     
-# this function will decide the target pose for move base client
-def decide_movebase_target():
-    print(y)
     
 
 if __name__ == '__main__':
@@ -229,17 +239,25 @@ if __name__ == '__main__':
     client.wait_for_server()
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     #this is the super loop
+    faced_marker_counter = 1
     while(True):
         #is there any data in messege?
         if msg1:
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
                 #has the marker already been decided?
-                if marker_decided == 0:
+                if marker_decided == False:
                 #if no then user will decide which marker to follow amongst all identified markers
                     decide_marker()
-                #if marker is identified start moving the robot
-                face_the_marker()
+
+                #if not facing the marker face the marker
+                elif faced_marker == False: 
+                    face_the_marker()
+                elif moved_to_1m == False:
+                    move_robot_movebase()
+                else:
+                    print('procastinating')
+
             else:
                 print('markers not detected')
             
