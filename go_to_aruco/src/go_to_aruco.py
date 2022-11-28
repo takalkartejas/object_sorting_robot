@@ -144,9 +144,9 @@ def decide_marker():
         else:
             id_ = msg1.markers[0]
             marker_decided =1
-        return id_
 
 # This function will update the global values of the decided markers
+# it is called in a callback function and not the superloop 
 def update_global_values():
     global x; y; z; qx; qy; qz; qw; marker_id; id_; msg1 
     for i in range(np.size(msg1.markers)):
@@ -162,20 +162,22 @@ def update_global_values():
             qz = msg1.markers[i].pose.pose.orientation.z
             qw = msg1.markers[i].pose.pose.orientation.w  
 
-# this function will move the robot initially approximately 1m from the marker
-def move_robot_movebase(id_):
-    #object of the class Robot movement
+# this function will make the robot face the marker
+def face_the_marker():
+        #object of the class Robot movement
     move = RobotMovement()
-   
     #face towards the aruco marker
     if y > 0.05:
         move.robot_turn_left()
         
     elif y < -0.05:
         move.robot_turn_right()
-        
     else:
         move.robot_stop()
+
+# this function will move the robot initially approximately 1m from the marker
+def move_robot_movebase():
+
     
 # this function will decide the target pose for move base client
 def decide_movebase_target():
@@ -188,8 +190,7 @@ if __name__ == '__main__':
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.init_node('go_to_aruco')
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
-    #keep the node running using while loop
-    id_ = 0
+    #this is the super loop
     while(True):
         #is there any data in messege?
         if msg1:
@@ -198,7 +199,7 @@ if __name__ == '__main__':
                 #has the marker already been decided?
                 if marker_decided == 0:
                 #if no then user will decide which marker to follow amongst all identified markers
-                    id_ = decide_marker()
+                    decide_marker()
                 #if marker is identified start moving the robot
                 move_robot_movebase(id_)
             else:
