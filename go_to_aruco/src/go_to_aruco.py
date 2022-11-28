@@ -4,7 +4,8 @@ from time import sleep
 import numpy as np
 import rospy
 from ar_track_alvar_msgs.msg import AlvarMarkers
-from geometry_msgs.msg import Twist  #messege for cmd_vel topic
+from geometry_msgs.msg import Twist
+from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 
 
 '''initialize all golbal variables here'''
@@ -26,6 +27,12 @@ marker_id = 0
 marker_decided = 0
 # the decided id
 id_ = 0
+#all data from amcl_pose topic
+rob_x = 0
+rob_y = 0
+rob_z = 0
+rob_qz = 0
+rob_qw = 0
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -109,16 +116,24 @@ class RobotMovement(object):
         print('turning right')
         pub.publish(vel)
 
+#callback function for amcl_pose topic
+def amcl_pose_callback(Pose):
+    global rob_x, rob_y, rob_z, rob_qz, rob_qw
+    rob_x = Pose.pose.pose.position.x
+    rob_y = Pose.pose.pose.position.y
+    rob_z = Pose.pose.pose.position.z
+    rob_qz = Pose.pose.pose.orientation.z
+    rob_qw = Pose.pose.pose.orientation.w
+    print('hi')
+    print(rob_qw + rob_qz + rob_x)
 
-#this method will print all the markers that are visible to robot
+#callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
     global msg1 
     msg1 = msg
+    
     if marker_decided == 1:
         update_global_values()
-
-
-    
 
 #user will decide which marker to follow amongst all identified markers
 def decide_marker():
@@ -143,12 +158,13 @@ def decide_marker():
         # if only 1 marker follow it
         else:
             id_ = msg1.markers[0]
+            print('following marker id:- ' + str(id_))
             marker_decided =1
 
 # This function will update the global values of the decided markers
 # it is called in a callback function and not the superloop 
 def update_global_values():
-    global x; y; z; qx; qy; qz; qw; marker_id; id_; msg1 
+    global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
     for i in range(np.size(msg1.markers)):
     # The position of id_ may shift so always verify if the pos matches with required id and 
     # then save the data in the variables
@@ -164,6 +180,7 @@ def update_global_values():
 
 # this function will make the robot face the marker
 def face_the_marker():
+    global y
         #object of the class Robot movement
     move = RobotMovement()
     #face towards the aruco marker
@@ -177,17 +194,18 @@ def face_the_marker():
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
-
+    print(x)
     
 # this function will decide the target pose for move base client
 def decide_movebase_target():
-       
+    print(y)
     
 
 
 if __name__ == '__main__':
-
+    
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
+    rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
     rospy.init_node('go_to_aruco')
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     #this is the super loop
@@ -201,7 +219,7 @@ if __name__ == '__main__':
                 #if no then user will decide which marker to follow amongst all identified markers
                     decide_marker()
                 #if marker is identified start moving the robot
-                move_robot_movebase(id_)
+                face_the_marker()
             else:
                 print('markers not detected')
             
