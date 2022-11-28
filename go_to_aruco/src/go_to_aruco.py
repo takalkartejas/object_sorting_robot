@@ -8,8 +8,24 @@ from geometry_msgs.msg import Twist  #messege for cmd_vel topic
 
 
 '''initialize all golbal variables here'''
+# msg1 should contain all data of ar_marker_pose topic
 msg1 = 0
+# to publish to cmd_vel
 vel = Twist()
+# all data of ar_marker_pose topic
+x = 0
+y = 0
+z = 0
+qx = 0
+qy = 0
+qz = 0
+qw = 0
+marker_id = 0
+# This flag indicates that it is already decided which marker to follow
+#all the above global data is from that decided marker
+marker_decided = 0
+# the decided id
+id_ = 0
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -96,21 +112,19 @@ class RobotMovement(object):
 
 #this method will print all the markers that are visible to robot
 def ar_pose_marker_callback(msg):
-    global msg1
+    global msg1 
     msg1 = msg
-    marker_id = []
-    x = []
-    y = []
-    z = []
-    for i in range(np.size(msg.markers)):
-        marker_id += [msg.markers[i].id]
-        x += [msg.markers[i].pose.pose.position.x]
-        y += [msg.markers[i].pose.pose.position.y]
-        z += [msg.markers[i].pose.pose.position.z]
+    if marker_decided == 1:
+        update_global_values()
+
+
+    
 
 #user will decide which marker to follow amongst all identified markers
 def decide_marker():
+    global marker_decided
     global msg1
+    global id_
     marker_id = []
 
     # if muliple markers are present then ask which marker to follow
@@ -124,17 +138,20 @@ def decide_marker():
             print('enter which marker id to follow (int):')
             id_ = int(input())
             print('following marker id:- ' + str(id_))
+            marker_decided = 1
         
         # if only 1 marker follow it
         else:
             id_ = msg1.markers[0]
+            marker_decided =1
         return id_
 
-# this function will move the robot initially approximately 1m from the marker
-def move_robot_movebase(id_):
-    global msg1
-    move = RobotMovement()
+# This function will update the global values of the decided markers
+def update_global_values():
+    global x; y; z; qx; qy; qz; qw; marker_id; id_; msg1 
     for i in range(np.size(msg1.markers)):
+    # The position of id_ may shift so always verify if the pos matches with required id and 
+    # then save the data in the variables
         if msg1.markers[i].id == id_:
             marker_id = msg1.markers[i].id
             x = msg1.markers[i].pose.pose.position.x
@@ -143,8 +160,13 @@ def move_robot_movebase(id_):
             qx = msg1.markers[i].pose.pose.orientation.x             
             qy = msg1.markers[i].pose.pose.orientation.y
             qz = msg1.markers[i].pose.pose.orientation.z
-            qw = msg1.markers[i].pose.pose.orientation.w
-    
+            qw = msg1.markers[i].pose.pose.orientation.w  
+
+# this function will move the robot initially approximately 1m from the marker
+def move_robot_movebase(id_):
+    #object of the class Robot movement
+    move = RobotMovement()
+   
     #face towards the aruco marker
     if y > 0.05:
         move.robot_turn_left()
@@ -169,10 +191,13 @@ if __name__ == '__main__':
     #keep the node running using while loop
     id_ = 0
     while(True):
+        #is there any data in messege?
         if msg1:
+            # are any markers detected?
             if np.size(msg1.markers) > 0 :
-                #user will decide which marker to follow amongst all identified markers
-                if id_ == 0:
+                #has the marker already been decided?
+                if marker_decided == 0:
+                #if no then user will decide which marker to follow amongst all identified markers
                     id_ = decide_marker()
                 #if marker is identified start moving the robot
                 move_robot_movebase(id_)
