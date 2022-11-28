@@ -8,6 +8,7 @@ from geometry_msgs.msg import Twist
 from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 import actionlib
+import math
 
 '''initialize all golbal variables here'''
 # msg1 should contain all data of ar_marker_pose topic
@@ -195,17 +196,23 @@ def face_the_marker():
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
-    global qw, qz, x, y
-
+    
+    global qw, qz, rob_x, rob_y, x
+    # here the robot is already facing the marker
+    # give it the position 1 m away in the direction it is looking at
+    move_dist = x - 1 # 1m away from the robot
+    angle = 2*math.acos(qw)
+    goal_x = math.cos(angle)*move_dist
+    goal_y = math.sin(angle)*move_dist
     
 
     Goal = MoveBaseGoal()
     Goal.target_pose.header.frame_id = 'map'
-    Goal.target_pose.pose.position.x = 0
-    Goal.target_pose.pose.position.y = 17.4
-    Goal.target_pose.pose.orientation.z = -0.2
-    Goal.target_pose.pose.orientation.w = 0.8
-    #client.send_goal(Goal, feedback_cb = callback)
+    Goal.target_pose.pose.position.x = goal_x
+    Goal.target_pose.pose.position.y = goal_y
+    #Goal.target_pose.pose.orientation.z = -0.2
+    #Goal.target_pose.pose.orientation.w = 0.8
+    client.send_goal(Goal, feedback_cb = callback)
     
 # this function will decide the target pose for move base client
 def decide_movebase_target():
