@@ -144,7 +144,8 @@ def move_robot_movebase(id_):
             qy = msg1.markers[i].pose.pose.orientation.y
             qz = msg1.markers[i].pose.pose.orientation.z
             qw = msg1.markers[i].pose.pose.orientation.w
-        
+    
+    #face towards the aruco marker
     if y > 0.05:
         move.robot_turn_left()
         
@@ -153,7 +154,11 @@ def move_robot_movebase(id_):
         
     else:
         move.robot_stop()
-        
+    
+# this function will decide the target pose for move base client
+def decide_movebase_target():
+       
+    
 
 
 if __name__ == '__main__':
