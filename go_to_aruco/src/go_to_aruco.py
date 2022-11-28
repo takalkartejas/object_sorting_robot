@@ -6,7 +6,8 @@ import rospy
 from ar_track_alvar_msgs.msg import AlvarMarkers
 from geometry_msgs.msg import Twist
 from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
-
+from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+import actionlib
 
 '''initialize all golbal variables here'''
 # msg1 should contain all data of ar_marker_pose topic
@@ -194,19 +195,31 @@ def face_the_marker():
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
-    print(x)
+    global qw, qz, x, y
+
+    
+
+    Goal = MoveBaseGoal()
+    Goal.target_pose.header.frame_id = 'map'
+    Goal.target_pose.pose.position.x = 0
+    Goal.target_pose.pose.position.y = 17.4
+    Goal.target_pose.pose.orientation.z = -0.2
+    Goal.target_pose.pose.orientation.w = 0.8
+    #client.send_goal(Goal, feedback_cb = callback)
     
 # this function will decide the target pose for move base client
 def decide_movebase_target():
     print(y)
     
 
-
 if __name__ == '__main__':
     
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
     rospy.init_node('go_to_aruco')
+    #client server for movebase
+    client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
+    client.wait_for_server()
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     #this is the super loop
     while(True):
@@ -226,5 +239,6 @@ if __name__ == '__main__':
         else:
             print('markers not detected')
         sleep(1)
+
  
     rospy.spin()
