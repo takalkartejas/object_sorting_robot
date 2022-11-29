@@ -2,6 +2,7 @@
 #use rostopic list | grep -o -P '^.*(?=/feedback)' to list action servers
 import rospy
 import actionlib
+import math
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 def callback(feedback):
     print('Feedback received: ')
@@ -14,11 +15,19 @@ client.wait_for_server()
 
 # use MoveBaseGoal instead of MoveBaseActionGoal
 Goal = MoveBaseGoal()
+gazebo_x = -3.0
+gazebo_y = 22.3
+
+x = gazebo_x +3
+y = gazebo_y -5
+angle = 0
+w = math.cos(0.5*angle)
+z = math.sin(0.5*angle)
 Goal.target_pose.header.frame_id = 'map'
-Goal.target_pose.pose.position.x = 1
-Goal.target_pose.pose.position.y = 18.7
-Goal.target_pose.pose.orientation.z = 0.7071
-Goal.target_pose.pose.orientation.w = -0.7071
+Goal.target_pose.pose.position.x = x
+Goal.target_pose.pose.position.y = y
+Goal.target_pose.pose.orientation.z = z
+Goal.target_pose.pose.orientation.w = w
 
 client.send_goal(Goal, feedback_cb = callback)
 
