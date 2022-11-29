@@ -20,14 +20,14 @@ def callback(msg):
         #+ str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
         #+ str(qw))
         #Euler angles
-        ex = math.atan((2*(qw*qx+qy*qz))/(1-2*(qx^2+qy^2)))
+        ex = math.atan((2*(qw*qx+qy*qz))/(1-2*(qx**2+qy**2)))
         ey = math.asin(2*(qw*qy-qz*qx))
-        ez = math.atan((2*(qw*qz+qy*qx))/(1-2*(qz^2+qy^2)))
+        ez = math.atan((2*(qw*qz+qy*qx))/(1-2*(qz**2+qy**2)))
 
         ex = math.degrees(ex)
         ey = math.degrees(ey)
         ez = math.degrees(ez)
-        print('id='+ str(marker_id) +' ex=' + str(ex) + ' ey=' + str(ey) + ' ez' + str(ez))
+        print('id='+ str(marker_id) +' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
 rospy.init_node('euler_ar_read')
 rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
 rospy.spin()
