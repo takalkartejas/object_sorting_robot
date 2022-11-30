@@ -4,7 +4,8 @@ import numpy
 import rospy
 import math
 from ar_track_alvar_msgs.msg import AlvarMarkers
-
+from ex_ar_reader.msg import euler_angles
+euler = euler_angles()
 
 '''initialize global variables here'''
 #initialize euler angles
@@ -38,9 +39,13 @@ def callback(msg):
         ey = math.degrees(ey)
         ez = math.degrees(ez)
         print('id='+ str(marker_id) +' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
-
-
+        
+        euler.ex = ex
+        euler.ey = ey
+        euler.ez = ez
+        pub.publish(euler)
 if __name__ == '__main__':
     rospy.init_node('euler_ar_read')
+    pub = rospy.Publisher('marker_euler_angles', euler_angles)
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
     rospy.spin()
