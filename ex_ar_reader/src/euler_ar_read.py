@@ -39,11 +39,8 @@ def callback(msg):
         ez = math.degrees(ez)
         print('id='+ str(marker_id) +' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
 
-'''This function will use euler angles to find the orientaion of the marker'''
-def get_angle():
 
 if __name__ == '__main__':
     rospy.init_node('euler_ar_read')
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
     rospy.spin()
-    angle = get_angle()
