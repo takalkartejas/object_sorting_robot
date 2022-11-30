@@ -12,14 +12,24 @@ from std_msgs.msg import Float32
 ex = 0
 ey = 0
 ez = 0
-
+itr = 0
 
 '''callback for /ar_pose_marker topic'''
 def callback(msg):
-    global ex, ey, ez
-    ex = msg.ex
-    ey = msg.ey
-    ez = msg.ez
+    #there are multiple values from different faces, we will use only one value at a time
+    global ex, ey, ez, itr
+    print ('itr=', itr)
+    if msg.itr == itr:
+        ex = msg.ex
+        ey = msg.ey
+        ez = msg.ez
+
+def toggle_itr():
+    global itr
+    if itr == 0:
+        itr = 1
+    else:
+        itr = 0
 
 def find_angle():
     #to add latest value of ex, ey, ez in a specific position
@@ -28,7 +38,7 @@ def find_angle():
     inconsistency = 0
     avg_inconsistency = 0
     tot_inconsistency = []
-    global ex, ey, ez
+    global ex, ey, ez, itr
     #initialize empty arrays to store the euler data
     eulerx = []
     eulery = []
@@ -132,6 +142,11 @@ def find_angle():
                     #error
                     angle = 2000
             print('angle='+ str(angle))
+
+            # if unable to get good angle toggle itr
+            if angle == 2000:
+                toggle_itr()
+
             angle1 = angle
             pub.publish(angle1)
             break
