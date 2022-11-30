@@ -12,15 +12,13 @@ euler = euler_angles()
 ex = 0
 ey = 0
 ez = 0
-
+itr = 0
 '''callback for /ar_pose_marker topic'''
 def callback(msg):
-    global ex, ey, ez
-    i = 0
+    global ex, ey, ez, itr
     #this method will print all the markers that are visible to robot
     print('\n') # to seperate distinct readings
-    #for i in range(numpy.size(msg.markers)):
-    if i == 0:
+    for i in range(numpy.size(msg.markers)):
         marker_id = msg.markers[i].id
         x = msg.markers[i].pose.pose.position.x
         y = msg.markers[i].pose.pose.position.y
@@ -40,11 +38,13 @@ def callback(msg):
         ex = math.degrees(ex)
         ey = math.degrees(ey)
         ez = math.degrees(ez)
-        print('id='+ str(marker_id) +' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
+        itr = i
+        print('id='+ str(marker_id) + ' itr=' + str(itr) + ' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
         
         euler.ex = ex
         euler.ey = ey
         euler.ez = ez
+        euler.itr = itr
         pub.publish(euler)
 if __name__ == '__main__':
     rospy.init_node('euler_ar_read')
