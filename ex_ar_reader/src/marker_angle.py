@@ -23,10 +23,11 @@ def callback(msg):
 def find_angle():
     #to add latest value of ex, ey, ez in a specific position
     array_pos_counter = 0
-    inconsistency_counter = 0
-    avg_inconsitency = 0
-    tot_inconsistency = []
+    # We are goning to use inconsistence in data for multiple purposes
     inconsistency = 0
+    avg_inconsistency = 0
+    tot_inconsistency = []
+    
     #initialize empty arrays to store the euler data
     eulerx = []
     eulery = []
@@ -60,7 +61,7 @@ def find_angle():
         average_ex = np.sum(eulerx)/np.size(eulerx)
         average_ey = np.sum(eulery)/np.size(eulery)
         average_ez = np.sum(eulerz)/np.size(eulerz)
-        avg_inconsistency = np.sum(tot_inconsistency)/np.size(inconsistency)
+        avg_inconsistency = np.sum(tot_inconsistency)/np.size(tot_inconsistency)
         #print( ' average_ex=' + str(average_ex) + ' average_ey='+ str(average_ey) + ' average_ez=' + str(average_ez))
   
         #after reaching size of 10 update the values in array only if following conditions are satisfied
@@ -69,7 +70,8 @@ def find_angle():
             average_ez + 5 > ez1 > average_ez - 5):
             eulerx[array_pos_counter] = ex1
             eulery[array_pos_counter] = ey1
-            eulerz[array_pos_counter] = ez1     
+            eulerz[array_pos_counter] = ez1   
+            tot_inconsistency[array_pos_counter] = inconsistency     
             
         #print(eulerx)
         #print('/n')
@@ -80,14 +82,16 @@ def find_angle():
         # check if data is consistent
         inconsistency = ((average_ex - ex1) + (average_ey - ey1) + (average_ez -ez1))
         print('inconsistency = ', inconsistency) 
-        
+        print('avg inconsistency=', avg_inconsistency)
+
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
-        if avg_inconsistency > 5:
+        if abs(avg_inconsistency) > 5:
             print('data inconsistent, reseting the array storing the data')
             eulerx = []
             eulery = []
             eulerz = []
+            avg_inconsistency = []
            
         
             
