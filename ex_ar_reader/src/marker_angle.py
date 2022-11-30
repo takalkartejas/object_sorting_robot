@@ -24,7 +24,9 @@ def find_angle():
     #to add latest value of ex, ey, ez in a specific position
     array_pos_counter = 0
     inconsistency_counter = 0
-
+    avg_inconsitency = 0
+    tot_inconsistency = []
+    inconsistency = 0
     #initialize empty arrays to store the euler data
     eulerx = []
     eulery = []
@@ -52,11 +54,13 @@ def find_angle():
             eulerx = np.append(eulerx, ex1)
             eulery = np.append(eulery, ey1)
             eulerz = np.append(eulerz, ez1)     
+            tot_inconsistency = np.append(tot_inconsistency, inconsistency)
 
         #print('abs(x)='+ str(abs(ex)))
         average_ex = np.sum(eulerx)/np.size(eulerx)
         average_ey = np.sum(eulery)/np.size(eulery)
         average_ez = np.sum(eulerz)/np.size(eulerz)
+        avg_inconsistency = np.sum(tot_inconsistency)/np.size(inconsistency)
         #print( ' average_ex=' + str(average_ex) + ' average_ey='+ str(average_ey) + ' average_ez=' + str(average_ez))
   
         #after reaching size of 10 update the values in array only if following conditions are satisfied
@@ -74,21 +78,21 @@ def find_angle():
         # print(eulerz)
         # print('/n')                        
         # check if data is consistent
-        inconsistency = ((average_ex - ex1)/average_ex + (average_ey - ey1)/average_ey + (average_ez -ez1)/average_ez)/3*100
+        inconsistency = ((average_ex - ex1) + (average_ey - ey1) + (average_ez -ez1))
         print('inconsistency = ', inconsistency) 
         
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
-        if inconsistency > 10:
-            inconsistency_counter += 1
-            if inconsistency_counter > 10:
-                print('data inconsistent, reseting the array storing the data')
-                eulerx = []
-                eulery = []
-                eulerz = []
-                inconsistency_counter = 0
-        else: 
-            inconsistency_counter = 0
+        if avg_inconsistency > 5:
+            print('data inconsistent, reseting the array storing the data')
+            eulerx = []
+            eulery = []
+            eulerz = []
+           
+        
+            
+
+        
 
         # we will modify all 10 positions in array one by one with new values
         #sliding window approach
