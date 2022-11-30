@@ -15,8 +15,8 @@ client.wait_for_server()
 
 # use MoveBaseGoal instead of MoveBaseActionGoal
 Goal = MoveBaseGoal()
-gazebo_x = -3.0
-gazebo_y = 22.3
+gazebo_x = 0
+gazebo_y = 0
 
 x = gazebo_x +3
 y = gazebo_y -5

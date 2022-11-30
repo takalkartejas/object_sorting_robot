@@ -34,55 +34,48 @@ def find_angle():
 
         global ex, ey, ez
 
+        ex1 = ex 
+        ey1 = ey
+        ez1 = ez
+
+        # the range of arctan() is -pi/2 to pi/2, the values more than 90 are -90
+        #this is done avoid messing up the average value of array
+        if abs(ex) > 75:
+            ex1 = abs(ex) 
+        if abs(ey) > 75:
+            ey1 = abs(ey)
+        if abs(ez) > 75:
+            ez1 = abs(ez)
+
         #append the values of array till the array size reach 10
         if np.size(eulerx) < 10:
-            eulerx = np.append(eulerx, ex)
-            eulery = np.append(eulery, ey)
-            eulerz = np.append(eulerz, ez)
-            
-
-        # # wait for some time to let the data settle keep adding into array
-        # if wait_counter < 20:
-        #     eulerx[array_pos_counter] = ex
-        #     eulery[array_pos_counter] = ey
-        #     eulerz[array_pos_counter] = ez
+            eulerx = np.append(eulerx, ex1)
+            eulery = np.append(eulery, ey1)
+            eulerz = np.append(eulerz, ez1)     
 
         #print('abs(x)='+ str(abs(ex)))
         average_ex = np.sum(eulerx)/np.size(eulerx)
         average_ey = np.sum(eulery)/np.size(eulery)
         average_ez = np.sum(eulerz)/np.size(eulerz)
         #print( ' average_ex=' + str(average_ex) + ' average_ey='+ str(average_ey) + ' average_ez=' + str(average_ez))
-        #print(np.size(eulerx) == 10)
-        #print(average_ex + 5 > ex > average_ex - 5)
+  
         #after reaching size of 10 update the values in array only if following conditions are satisfied
-        if (np.size(eulerx) == 10 and average_ex + 5 > ex > average_ex - 5 and 
-           average_ey + 5 > ey > average_ey - 5 and 
-           average_ez + 5 > ez > average_ez - 5):
-           # the range of arctan() is -pi/2 to pi/2, the values more than 90 are -90
-           #this is done avoid messing up the average
+        if (np.size(eulerx) == 10 and average_ex + 5 > ex1 > average_ex - 5 and 
+            average_ey + 5 > ey1 > average_ey - 5 and 
+            average_ez + 5 > ez1 > average_ez - 5):
+            eulerx[array_pos_counter] = ex1
+            eulery[array_pos_counter] = ey1
+            eulerz[array_pos_counter] = ez1     
             
-            if abs(ex) < 75:
-                eulerx[array_pos_counter] = ex
-            else:
-                eulerx[array_pos_counter] = abs(ex)
-            if abs(ey) < 75:
-                eulery[array_pos_counter] = ey
-            else:
-                eulery[array_pos_counter] = abs(ey)
-            if abs(ez) <75:
-                eulerz[array_pos_counter] = ez      
-            else:
-                eulery[array_pos_counter] = abs(ez)      
-            print('im here')
         #print(eulerx)
-        # print('/n')
-        # print(eulery)
+        #print('/n')
+        #print(eulery)
         # print('/n')
         # print(eulerz)
         # print('/n')                        
         # check if data is consistent
-        inconsistency = ((average_ex - ex)/average_ex + (average_ey - ey)/average_ey + (average_ez -ez)/average_ez)/3*100
-        #print('inconsistency = ', inconsistency) 
+        inconsistency = ((average_ex - ex1)/average_ex + (average_ey - ey1)/average_ey + (average_ez -ez1)/average_ez)/3*100
+        print('inconsistency = ', inconsistency) 
         
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
