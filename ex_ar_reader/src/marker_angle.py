@@ -27,15 +27,20 @@ def find_angle():
     inconsistency = 0
     avg_inconsistency = 0
     tot_inconsistency = []
-    
+    global ex, ey, ez
     #initialize empty arrays to store the euler data
     eulerx = []
     eulery = []
     eulerz = []
 
+    exclude_ex = False
+    exclude_ey = False
+    exclude_ez = False
+
     while (True):
 
-        global ex, ey, ez
+        
+        print ('ex= ', ex)
 
         ex1 = ex 
         ey1 = ey
@@ -93,8 +98,44 @@ def find_angle():
             eulerz = []
             avg_inconsistency = []
            
+        if np.size(tot_inconsistency) ==10 and avg_inconsistency < 0.5:
+            print('data is consistent, calculating angle')
+            if 90 > average_ex > 80 or -5 < average_ex < 5:
+                exclude_ex = True
+            if 90 > average_ey > 80 or -5 < average_ey < 5:
+                exclude_ey = True           
+            if 90 > average_ez > 80 or -5 < average_ez < 5:
+                exclude_ez = True     
+                          
+            if exclude_ex:
+                if exclude_ey:
+                    if exclude_ez:
+                        #if all values are eiter 0 or 90 then cube is aligned
+                        angle = 0
+                    else:
+                        #if x and y are eiter parallel or perpendicular then angle is y
+                        angle = ez
+                else:
+                    if exclude_ez:
+                        #if x and z are eiter parallel or perpendicular then angle is y
+                        angle = ey
+                    else:
+                        #error
+                        angle = 2000
+            else:
+                if exclude_ey:
+                    if exclude_ez:
+                        #if y and z are eiter parallel or perpendicular then angle is y
+                        angle = ex
+                    else:
+                        #error
+                        angle = 2000
+                else:
+                    #error
+                    angle = 2000
+            print('angle='+ str(angle))
+                
         
-            
 
         
 
