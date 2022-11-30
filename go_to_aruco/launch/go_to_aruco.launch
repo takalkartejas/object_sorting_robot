@@ -1,5 +1,7 @@
 <launch>
   <!-- My Package launch file -->
-  <node pkg="go_to_aruco" type="go_to_aruco.py" name="go_to_aruco" output="screen">
-  </node>
+  <node pkg="go_to_aruco" type="go_to_aruco.py" name="go_to_aruco" output="screen"> </node>
+  <node pkg="ex_ar_reader" type="euler_ar_read.py" name="euler_ar_read" output="screen"> </node>
+  <node pkg="ex_ar_reader" type="marker_angle.py" name="marker_angle" output="screen"> </node>
+  
 </launch>
