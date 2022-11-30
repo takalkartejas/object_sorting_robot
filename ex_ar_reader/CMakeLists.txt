@@ -10,7 +10,7 @@ project(ex_ar_reader)
 find_package(catkin REQUIRED COMPONENTS
   rospy
   std_msgs
-  messege_generation
+  message_generation
 )
 
 ## System dependencies are found with CMake's conventions
