@@ -96,7 +96,7 @@ def find_angle():
             eulerx = []
             eulery = []
             eulerz = []
-            avg_inconsistency = []
+            tot_inconsistency = []
            
         if np.size(tot_inconsistency) ==10 and avg_inconsistency < 0.5:
             print('data is consistent, calculating angle')
