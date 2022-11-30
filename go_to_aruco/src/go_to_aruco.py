@@ -235,7 +235,6 @@ def move_robot_movebase():
     moved_to_1m = True
     
     
-
 if __name__ == '__main__':
     
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
