@@ -1,10 +1,20 @@
 #! /usr/bin/env python
+'''add imports here'''
 import numpy
 import rospy
 import math
 from ar_track_alvar_msgs.msg import AlvarMarkers
 
+
+'''initialize global variables here'''
+#initialize euler angles
+ex = 0
+ey = 0
+ez = 0
+
+'''callback for /ar_pose_marker topic'''
 def callback(msg):
+    global ex, ey, ez
     #this method will print all the markers that are visible to robot
     print('\n') # to seperate distinct readings
     for i in range(numpy.size(msg.markers)):
@@ -28,6 +38,12 @@ def callback(msg):
         ey = math.degrees(ey)
         ez = math.degrees(ez)
         print('id='+ str(marker_id) +' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
-rospy.init_node('euler_ar_read')
-rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
-rospy.spin()
+
+'''This function will use euler angles to find the orientaion of the marker'''
+def get_angle():
+
+if __name__ == '__main__':
+    rospy.init_node('euler_ar_read')
+    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
+    rospy.spin()
+    angle = get_angle()
