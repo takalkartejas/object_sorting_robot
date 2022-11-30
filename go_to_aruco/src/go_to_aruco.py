@@ -9,6 +9,7 @@ from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel to
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 import actionlib
 import math
+from std_msgs.msg import Float32
 
 '''initialize all golbal variables here'''
 # msg1 should contain all data of ar_marker_pose topic
@@ -42,6 +43,8 @@ rob_qz = 0
 rob_qw = 0
 goal_y = 0
 goal_x = 0
+
+angle = 2000
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -125,7 +128,9 @@ class RobotMovement(object):
         print('turning right')
         pub.publish(vel)
 
-
+def marker_angle_callback(angle1):
+    global angle
+    angle = angle1
 def actioncallback(values):
     global robot_moving_counter
     robot_moving_counter = 0
@@ -239,6 +244,7 @@ if __name__ == '__main__':
     
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
+    rospy.Subscriber('/marker_angle', Float32 , marker_angle_callback)
     rospy.init_node('go_to_aruco')
     #client server for movebase
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
@@ -247,6 +253,7 @@ if __name__ == '__main__':
     #this is the super loop
     faced_marker_counter = 1
     while(True):
+        print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
             # are any markers detected?

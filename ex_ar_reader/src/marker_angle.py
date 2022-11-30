@@ -13,11 +13,21 @@ ex = 0
 ey = 0
 ez = 0
 itr = 0
-
+itr_counter = 0
 '''callback for /ar_pose_marker topic'''
 def callback(msg):
+
+    
     #there are multiple values from different faces, we will use only one value at a time
-    global ex, ey, ez, itr
+    global ex, ey, ez, itr, itr_counter
+    if msg.itr == 0:
+        itr_counter += 1
+    else:
+        itr_counter == 0
+
+    if itr_counter > 10:
+        itr = 0
+
     print ('itr=', itr)
     if msg.itr == itr:
         ex = msg.ex
