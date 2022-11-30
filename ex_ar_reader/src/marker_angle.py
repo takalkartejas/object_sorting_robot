@@ -5,6 +5,7 @@ import rospy
 import math
 from ex_ar_reader.msg import euler_angles
 from time import sleep
+from std_msgs.msg import Float32
 
 '''initialize global variables here'''
 #initialize euler angles
@@ -37,6 +38,7 @@ def find_angle():
     exclude_ey = False
     exclude_ez = False
 
+    angle1 = Float32()
     while (True):
         ex1 = ex 
         ey1 = ey
@@ -94,15 +96,15 @@ def find_angle():
             eulerz = []
             tot_inconsistency = []
            
-        if np.size(tot_inconsistency) ==10 and avg_inconsistency < 0.5:
+        if np.size(tot_inconsistency) ==10 and avg_inconsistency < 1:
             print('data is consistent, calculating angle')
             if 90 > average_ex > 80 or -5 < average_ex < 5:
                 exclude_ex = True
             if 90 > average_ey > 80 or -5 < average_ey < 5:
                 exclude_ey = True           
             if 90 > average_ez > 80 or -5 < average_ez < 5:
-                exclude_ez = True     
-                          
+                exclude_ez = True    
+
             if exclude_ex:
                 if exclude_ey:
                     if exclude_ez:
@@ -130,7 +132,9 @@ def find_angle():
                     #error
                     angle = 2000
             print('angle='+ str(angle))
-                
+            angle1 = angle
+            pub.publish(angle1)
+            break
         
 
         
@@ -145,7 +149,7 @@ def find_angle():
 
 if __name__ == '__main__':
     rospy.init_node('marker_angle')
-    #pub = rospy.Publisher('marker_euler_angles', euler_angles)
+    pub = rospy.Publisher('marker_angle', Float32)
     rospy.Subscriber('marker_euler_angles', euler_angles, callback)
     sleep(1)
     while(True):
