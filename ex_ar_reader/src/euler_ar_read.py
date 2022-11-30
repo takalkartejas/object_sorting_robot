@@ -17,7 +17,7 @@ itr = 0
 def callback(msg):
     global ex, ey, ez, itr
     #this method will print all the markers that are visible to robot
-    print('\n') # to seperate distinct readings
+    #print('\n') # to seperate distinct readings
     for i in range(numpy.size(msg.markers)):
         marker_id = msg.markers[i].id
         x = msg.markers[i].pose.pose.position.x
@@ -39,7 +39,7 @@ def callback(msg):
         ey = math.degrees(ey)
         ez = math.degrees(ez)
         itr = i
-        print('id='+ str(marker_id) + ' itr=' + str(itr) + ' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
+        #print('id='+ str(marker_id) + ' itr=' + str(itr) + ' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
         
         euler.ex = ex
         euler.ey = ey

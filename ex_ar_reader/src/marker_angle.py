@@ -28,7 +28,7 @@ def callback(msg):
     if itr_counter > 10:
         itr = 0
 
-    print ('itr=', itr)
+    #print ('itr=', itr)
     if msg.itr == itr:
         ex = msg.ex
         ey = msg.ey
@@ -110,14 +110,14 @@ def find_angle():
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
         if abs(avg_inconsistency) > 5:
-            print('data inconsistent, reseting the array storing the data')
+            print('data inconsistent, unable to find angle')
             eulerx = []
             eulery = []
             eulerz = []
             tot_inconsistency = []
            
         if np.size(tot_inconsistency) ==10 and avg_inconsistency < 1:
-            print('data is consistent, calculating angle')
+            #print('data is consistent, calculating angle')
             if 90 > average_ex > 80 or -5 < average_ex < 5:
                 exclude_ex = True
             if 90 > average_ey > 80 or -5 < average_ey < 5:
@@ -151,7 +151,7 @@ def find_angle():
                 else:
                     #error
                     angle = 2000
-            print('angle='+ str(angle))
+            #print('angle='+ str(angle))
 
             # if unable to get good angle toggle itr
             if angle == 2000:
