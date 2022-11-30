@@ -16,9 +16,11 @@ ez = 0
 '''callback for /ar_pose_marker topic'''
 def callback(msg):
     global ex, ey, ez
+    i = 0
     #this method will print all the markers that are visible to robot
     print('\n') # to seperate distinct readings
-    for i in range(numpy.size(msg.markers)):
+    #for i in range(numpy.size(msg.markers)):
+    if i == 0:
         marker_id = msg.markers[i].id
         x = msg.markers[i].pose.pose.position.x
         y = msg.markers[i].pose.pose.position.y

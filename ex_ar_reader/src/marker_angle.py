@@ -38,10 +38,6 @@ def find_angle():
     exclude_ez = False
 
     while (True):
-
-        
-        print ('ex= ', ex)
-
         ex1 = ex 
         ey1 = ey
         ez1 = ez
@@ -86,8 +82,8 @@ def find_angle():
         # print('/n')                        
         # check if data is consistent
         inconsistency = ((average_ex - ex1) + (average_ey - ey1) + (average_ez -ez1))
-        print('inconsistency = ', inconsistency) 
-        print('avg inconsistency=', avg_inconsistency)
+        #print('inconsistency = ', inconsistency) 
+        #print('avg inconsistency=', avg_inconsistency)
 
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
