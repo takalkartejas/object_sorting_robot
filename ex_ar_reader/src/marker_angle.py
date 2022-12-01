@@ -157,7 +157,7 @@ def find_angle():
             if angle == 2000:
                 toggle_itr()
 
-            angle1 = angle
+            angle1.data = angle
             pub.publish(angle1)
             break
         

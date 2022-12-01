@@ -131,7 +131,7 @@ class RobotMovement(object):
 '''calback functions'''
 def marker_angle_callback(angle1):
     global angle
-    angle = angle1
+    angle = angle1.data
 
     
 def actioncallback(values):
@@ -219,7 +219,7 @@ def face_the_marker():
         move.robot_stop()
         faced_marker_counter += 1
 
-    if faced_marker_counter % 10 == 0:
+    if faced_marker_counter % 5 == 0:
         print('face_marker_counter exceeded')
         faced_marker_counter = 1
         run_face_the_marker = False
@@ -238,18 +238,12 @@ def move_robot_movebase():
     goal_x = math.cos(angle)*move_dist + rob_x
     goal_y = math.sin(angle)*move_dist + rob_y
     print('goalx=' + str(rob_x), 'goaly=' + str(rob_y))
-    Goal = MoveBaseGoal()
-    Goal.target_pose.header.frame_id = 'map'
-    Goal.target_pose.pose.position.x = goal_x
-    Goal.target_pose.pose.position.y = goal_y
-    Goal.target_pose.pose.orientation.z = rob_qz
-    Goal.target_pose.pose.orientation.w = rob_qw
-    client.send_goal(Goal, feedback_cb = actioncallback)
+    move_base_client(goal_x, goal_y, rob_qz, rob_qw)
    
     
 
 def move_robot_1m():
-    global one_meter_counter, run_move_robot_1m, x
+    global one_meter_counter, run_move_robot_1m, x, run_align_robot, run_face_the_marker
     # this linear eqn. is dervied using regression by manully find the values 
     actual_x = 0.8122*x + 0.006213 
     target_x = 1
@@ -260,14 +254,71 @@ def move_robot_1m():
         print('moving forward')
     else:
         move.robot_stop()
+        one_meter_counter += 1
 
-    if one_meter_counter % 10 == 0:
+    if one_meter_counter % 5 == 0:
         print('one_meter_counter exceeded')
         one_meter_counter = 1
         run_move_robot_1m = False
+        run_face_the_marker = True
+        run_align_robot = True
         
 def align_robot():
-    global angle, x
+    global angle, x, rob_x, rob_y, rob_qw, rob_qz, align_using_movebase
+    global start_incr_robot_moving_counter,robot_moving_counter 
+    marker_angle = math.pi*angle/ 180
+    marker_x = 0.8122*x + 0.006213
+    move = RobotMovement()
+    print(angle)
+    if angle == 2000.0:
+        print('error finding angle')
+    elif marker_angle == 0:
+        print('already aligned')
+    else:
+        cos_marker = math.cos(marker_angle)
+        sin_marker = math.sin(marker_angle)
+        ref_x = marker_x - 1.2*cos_marker
+        ref_y = 1.2*sin_marker
+        ref = [ref_x, ref_y]
+        
+        rob_angle = 2*math.acos(rob_qw)
+        
+        cos_theta = math.cos(rob_angle)
+        sin_theta = math.sin(rob_angle)
+        rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
+        target = np.dot(rot,ref) + [rob_x, rob_y]
+        target_y =target[1]
+        target_x = target[0]
+        w = math.cos(-0.5*marker_angle)
+        z = math.sin(-0.5*marker_angle)
+        print('target=' + str(target))
+        #print('\n marker_angle ='+ str(angle))
+        #print('target=' + str(target))
+        if align_using_movebase == True:
+            move_base_client(target_x, target_y, z,w)
+            align_using_movebase = False
+            start_incr_robot_moving_counter = True
+        if robot_moving_counter > 5:
+            if ref_y > 0 :
+                 while abs(y) > 0.5:
+                    move.robot_turn_left
+            if ref_y < 0 :
+                 while abs(y) > 0:
+                    move.robot_turn_left                    
+
+                
+   
+
+def move_base_client(goal_x,goal_y,goal_qz,goal_qw):
+    
+    Goal = MoveBaseGoal()
+    Goal.target_pose.header.frame_id = 'map'
+    Goal.target_pose.pose.position.x = goal_x
+    Goal.target_pose.pose.position.y = goal_y
+    Goal.target_pose.pose.orientation.z = goal_qz
+    Goal.target_pose.pose.orientation.w = goal_qw
+    client.send_goal(Goal, feedback_cb = actioncallback)       
+
 
     
 
@@ -279,6 +330,8 @@ run_face_the_marker = False
 run_move_robot_movebase = True
 run_move_robot_1m = False
 start_incr_robot_moving_counter = False
+run_align_robot = False
+align_using_movebase = True
 
 #counters
 faced_marker_counter = 1
@@ -304,7 +357,6 @@ if __name__ == '__main__':
         #print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
-            print(robot_moving_counter)
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
                 
@@ -323,11 +375,14 @@ if __name__ == '__main__':
                     start_incr_robot_moving_counter = False
 
 
-                elif run_move_robot_movebase == True and x > 1.5:
-                    print ('\n im here')
-                    move_robot_movebase()
-                    run_move_robot_movebase =False
-                    start_incr_robot_moving_counter = True
+                elif run_move_robot_movebase == True:
+                    if x> 1.5:  
+                        move_robot_movebase()
+                        run_move_robot_movebase =False
+                        start_incr_robot_moving_counter = True
+                    else:
+                        run_move_robot_movebase =False
+                        run_move_robot_1m = True
                     
 
                 #check if robot has stoped and then start turning
@@ -335,20 +390,23 @@ if __name__ == '__main__':
                     print('robot moving counter exceeded, turning')
                     run_face_the_marker = True
                     run_move_robot_1m = True
+
+                elif run_move_robot_1m == True:
+                    move_robot_1m()
+
+                elif run_align_robot == True:
+                    align_robot()
                     
                 else:
-                    print('procastinating \n')
-
-                if run_move_robot_1m == True and run_face_the_marker == False:
-                    move_robot_1m()
-                if start_incr_robot_moving_counter == True:
-                    robot_moving_counter += 1               
+                    print('procastinating \n')             
 
             else:
                 print('markers not detected \n')
             
         else:
             print('markers not detected \n')
+        if start_incr_robot_moving_counter == True:
+            robot_moving_counter += 1  
         sleep(1)
 
  
