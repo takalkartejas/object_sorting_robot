@@ -110,7 +110,7 @@ def find_angle():
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
         if abs(avg_inconsistency) > 5:
-            print('data inconsistent, unable to find angle')
+            #print('data inconsistent, unable to find angle')
             eulerx = []
             eulery = []
             eulerz = []

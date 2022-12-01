@@ -157,7 +157,6 @@ def ar_pose_marker_callback(msg):
         update_global_values()
 
 
-
 '''robot related functions'''
 # This function will update the global values of the decided markers
 # it is called in a callback function and not the superloop 
@@ -203,10 +202,9 @@ def decide_marker():
             print('following marker id:- ' + str(id_))
             
 
-
 # this function will make the robot face the marker
 def face_the_marker():
-    global y, faced_marker_counter, faced_marker
+    global y, faced_marker_counter, run_face_the_marker, run_move_robot_movebase
     
         #object of the class Robot movement
     move = RobotMovement()
@@ -224,7 +222,8 @@ def face_the_marker():
     if faced_marker_counter % 10 == 0:
         print('face_marker_counter exceeded')
         faced_marker_counter = 1
-        
+        run_face_the_marker = False
+            
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
@@ -232,13 +231,13 @@ def move_robot_movebase():
     global rob_qw, rob_qz, rob_x, rob_y, x, moved_to_1m, goal_x, goal_y
     # here the robot is already facing the marker
     # give it the position 1 m away in the direction it is looking at
-    print('x =' + str(x) )
+    
     move_dist = x - 1.5 # 1m away from the robot
-    print('move_dist=' + str(move_dist))
+    
     angle = 2*math.acos(rob_qw)
     goal_x = math.cos(angle)*move_dist + rob_x
     goal_y = math.sin(angle)*move_dist + rob_y
-
+    print('goalx=' + str(rob_x), 'goaly=' + str(rob_y))
     Goal = MoveBaseGoal()
     Goal.target_pose.header.frame_id = 'map'
     Goal.target_pose.pose.position.x = goal_x
@@ -250,7 +249,7 @@ def move_robot_movebase():
     
 
 def move_robot_1m():
-    global one_meter_counter, move_precisely, x
+    global one_meter_counter, run_move_robot_1m, x
     # this linear eqn. is dervied using regression by manully find the values 
     actual_x = 0.8122*x + 0.006213 
     target_x = 1
@@ -265,21 +264,24 @@ def move_robot_1m():
     if one_meter_counter % 10 == 0:
         print('one_meter_counter exceeded')
         one_meter_counter = 1
-        move_precisely = False
+        run_move_robot_1m = False
         
+def align_robot():
+    global angle, x
 
-
+    
 
 
 '''flags and counters'''
 #flags
 run_decide_marker = True
 run_face_the_marker = False 
-run_move_robot_movebase = False
+run_move_robot_movebase = True
 run_move_robot_1m = False
+start_incr_robot_moving_counter = False
 
 #counters
-faced_marker_counter = 0
+faced_marker_counter = 1
 robot_moving_counter = 1
 one_meter_counter = 1
 
@@ -294,15 +296,19 @@ if __name__ == '__main__':
     rospy.init_node('go_to_aruco')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
     client.wait_for_server()
+    state_result = client.get_state()
 
 
-    while not rospy.is_shutdown:
+    while(True):
+        #print('state result=' + str(state_result))
         #print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
+            print(robot_moving_counter)
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
-                robot_moving_counter += 1
+                
+                
                 
                 #decide which marker to follow
                 if run_decide_marker == True:
@@ -313,13 +319,16 @@ if __name__ == '__main__':
                # rotate robot to face towards marker
                 elif run_face_the_marker == True: 
                     face_the_marker()
-                    run_face_the_marker = False
-                    run_move_robot_movebase = True
                     robot_moving_counter = 0
+                    start_incr_robot_moving_counter = False
 
 
                 elif run_move_robot_movebase == True and x > 1.5:
+                    print ('\n im here')
                     move_robot_movebase()
+                    run_move_robot_movebase =False
+                    start_incr_robot_moving_counter = True
+                    
 
                 #check if robot has stoped and then start turning
                 elif robot_moving_counter > 10:
@@ -328,16 +337,18 @@ if __name__ == '__main__':
                     run_move_robot_1m = True
                     
                 else:
-                    print('procastinating')
+                    print('procastinating \n')
 
                 if run_move_robot_1m == True and run_face_the_marker == False:
                     move_robot_1m()
+                if start_incr_robot_moving_counter == True:
+                    robot_moving_counter += 1               
 
             else:
-                print('markers not detected')
+                print('markers not detected \n')
             
         else:
-            print('markers not detected')
+            print('markers not detected \n')
         sleep(1)
 
  
