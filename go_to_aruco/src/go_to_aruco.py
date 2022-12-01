@@ -124,6 +124,8 @@ class RobotMovement(object):
         print('turning right')
         pub.publish(vel)
 
+
+'''calback functions'''
 def marker_angle_callback(angle1):
     global angle
     angle = angle1
@@ -152,6 +154,8 @@ def ar_pose_marker_callback(msg):
         update_global_values()
 
 
+
+'''robot related functions'''
 # This function will update the global values of the decided markers
 # it is called in a callback function and not the superloop 
 def update_global_values():
@@ -188,13 +192,13 @@ def decide_marker():
             print('enter which marker id to follow (int):')
             id_ = int(input())
             print('following marker id:- ' + str(id_))
-            marker_decided = True
+            
         
         # if only 1 marker follow it
         else:
             id_ = msg1.markers[0].id
             print('following marker id:- ' + str(id_))
-            marker_decided = True
+            
 
 
 # this function will make the robot face the marker
@@ -239,9 +243,8 @@ def move_robot_movebase():
     Goal.target_pose.pose.orientation.z = rob_qz
     Goal.target_pose.pose.orientation.w = rob_qw
     client.send_goal(Goal, feedback_cb = actioncallback)
-    moved_to_1m = True
+   
     
-
 
 def move_robot_1m():
     global one_meter_counter, move_precisely, x
@@ -278,15 +281,14 @@ if __name__ == '__main__':
 
     '''flags and counters'''
     #flags
-    move_precisely = False
-    faced_marker = False 
-    marker_decided = 0
-    moved_to_1m = False
+    run_decide_marker = True
+    run_face_the_marker = False 
+    run_move_robot_movebase = False
+    run_move_robot_1m = False
     
     #counters
     faced_marker_counter = 0
-    robot_moving_counter = 0
-    faced_marker_counter = 1
+    robot_moving_counter = 1
     one_meter_counter = 1
 
 
@@ -299,27 +301,33 @@ if __name__ == '__main__':
             if np.size(msg1.markers) > 0 :
                 robot_moving_counter += 1
                 
-                #has the marker already been decided?
-                if marker_decided == False:
-                #if no then user will decide which marker to follow amongst all identified markers
+                #decide which marker to follow
+                if run_decide_marker == True:
                     decide_marker()
-
-                #if not facing the marker face the marker
-                elif faced_marker == False: 
+                    run_decide_marker = False
+                    run_face_the_marker = True
+               
+               # rotate robot to face towards marker
+                elif run_face_the_marker == True: 
                     face_the_marker()
-                    faced_marker = True
+                    run_face_the_marker = False
+                    run_move_robot_movebase = True
                     robot_moving_counter = 0
 
-                elif moved_to_1m == False and x > 1.5:
+
+                elif run_move_robot_movebase == True and x > 1.5:
                     move_robot_movebase()
+
                 #check if robot has stoped and then start turning
                 elif robot_moving_counter > 10:
-                    print('robot moving counter exceeded')
-                    faced_marker = False
-                    move_precisely = True
+                    print('robot moving counter exceeded, turning')
+                    run_face_the_marker = True
+                    run_move_robot_1m = True
+                    
                 else:
                     print('procastinating')
-                if move_precisely == True and faced_marker == True:
+
+                if run_move_robot_1m == True and run_face_the_marker == False:
                     move_robot_1m()
 
             else:
