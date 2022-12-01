@@ -41,6 +41,10 @@ goal_x = 0
 # angle from marker_angle
 angle = 2000
 
+#counters
+faced_marker_counter = 0
+robot_moving_counter = 1
+one_meter_counter = 1
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -150,7 +154,7 @@ def ar_pose_marker_callback(msg):
     global msg1 
     msg1 = msg
     
-    if marker_decided == 1:
+    if run_decide_marker == False:
         update_global_values()
 
 
@@ -286,10 +290,7 @@ if __name__ == '__main__':
     run_move_robot_movebase = False
     run_move_robot_1m = False
     
-    #counters
-    faced_marker_counter = 0
-    robot_moving_counter = 1
-    one_meter_counter = 1
+
 
 
 
