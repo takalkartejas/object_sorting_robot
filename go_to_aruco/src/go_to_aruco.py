@@ -127,6 +127,8 @@ class RobotMovement(object):
 def marker_angle_callback(angle1):
     global angle
     angle = angle1
+
+    
 def actioncallback(values):
     global robot_moving_counter
     robot_moving_counter = 0
@@ -140,6 +142,7 @@ def amcl_pose_callback(Pose):
     rob_qz = Pose.pose.pose.orientation.z
     rob_qw = Pose.pose.pose.orientation.w
 
+
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
     global msg1 
@@ -147,6 +150,25 @@ def ar_pose_marker_callback(msg):
     
     if marker_decided == 1:
         update_global_values()
+
+
+# This function will update the global values of the decided markers
+# it is called in a callback function and not the superloop 
+def update_global_values():
+    global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
+    for i in range(np.size(msg1.markers)):
+    # The position of id_ may shift so always verify if the pos matches with required id and 
+    # then save the data in the variables
+        if msg1.markers[i].id == id_:
+            marker_id = msg1.markers[i].id
+            x = msg1.markers[i].pose.pose.position.x
+            y = msg1.markers[i].pose.pose.position.y
+            z = msg1.markers[i].pose.pose.position.z
+            qx = msg1.markers[i].pose.pose.orientation.x             
+            qy = msg1.markers[i].pose.pose.orientation.y
+            qz = msg1.markers[i].pose.pose.orientation.z
+            qw = msg1.markers[i].pose.pose.orientation.w  
+
 
 #user will decide which marker to follow amongst all identified markers
 def decide_marker():
@@ -174,22 +196,6 @@ def decide_marker():
             print('following marker id:- ' + str(id_))
             marker_decided = True
 
-# This function will update the global values of the decided markers
-# it is called in a callback function and not the superloop 
-def update_global_values():
-    global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
-    for i in range(np.size(msg1.markers)):
-    # The position of id_ may shift so always verify if the pos matches with required id and 
-    # then save the data in the variables
-        if msg1.markers[i].id == id_:
-            marker_id = msg1.markers[i].id
-            x = msg1.markers[i].pose.pose.position.x
-            y = msg1.markers[i].pose.pose.position.y
-            z = msg1.markers[i].pose.pose.position.z
-            qx = msg1.markers[i].pose.pose.orientation.x             
-            qy = msg1.markers[i].pose.pose.orientation.y
-            qz = msg1.markers[i].pose.pose.orientation.z
-            qw = msg1.markers[i].pose.pose.orientation.w  
 
 # this function will make the robot face the marker
 def face_the_marker():
@@ -212,7 +218,6 @@ def face_the_marker():
         print('face_marker_counter exceeded')
         faced_marker_counter = 1
         
-
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
@@ -238,7 +243,7 @@ def move_robot_movebase():
     
 
 
-def move_robot_precisely():
+def move_robot_1m():
     global one_meter_counter, move_precisely, x
     # this linear eqn. is dervied using regression by manully find the values 
     actual_x = 0.8122*x + 0.006213 
@@ -315,7 +320,7 @@ if __name__ == '__main__':
                 else:
                     print('procastinating')
                 if move_precisely == True and faced_marker == True:
-                    move_robot_precisely()
+                    move_robot_1m()
 
             else:
                 print('markers not detected')
