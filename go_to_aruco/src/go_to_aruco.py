@@ -41,10 +41,9 @@ goal_x = 0
 # angle from marker_angle
 angle = 2000
 
-#counters
-faced_marker_counter = 0
-robot_moving_counter = 1
-one_meter_counter = 1
+
+
+
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -270,6 +269,20 @@ def move_robot_1m():
         
 
 
+
+
+'''flags and counters'''
+#flags
+run_decide_marker = True
+run_face_the_marker = False 
+run_move_robot_movebase = False
+run_move_robot_1m = False
+
+#counters
+faced_marker_counter = 0
+robot_moving_counter = 1
+one_meter_counter = 1
+
 if __name__ == '__main__':
     
 
@@ -281,17 +294,6 @@ if __name__ == '__main__':
     rospy.init_node('go_to_aruco')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
     client.wait_for_server()
-
-
-    '''flags and counters'''
-    #flags
-    run_decide_marker = True
-    run_face_the_marker = False 
-    run_move_robot_movebase = False
-    run_move_robot_1m = False
-    
-
-
 
 
     while not rospy.is_shutdown:
