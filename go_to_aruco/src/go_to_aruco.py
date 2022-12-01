@@ -46,6 +46,8 @@ goal_x = 0
 
 angle = 2000
 
+move_precisely = False
+
 ''' this class handels all laser related functions'''
 class LaserModel(object):
 
@@ -106,7 +108,7 @@ class RobotMovement(object):
         global pub
 
     def robot_forward(self):
-        vel.linear.x = 0.2
+        vel.linear.x = 0.1
         vel.angular.z =0
         pub.publish(vel)
 
@@ -239,7 +241,24 @@ def move_robot_movebase():
     client.send_goal(Goal, feedback_cb = actioncallback)
     moved_to_1m = True
     
-    
+def move_robot_precisely():
+    global one_meter_counter, move_precisely, x
+    # this linear eqn. is dervied using regression by manully find the values 
+    actual_x = 0.8122*x + 0.006213 
+    target_x = 1
+    move = RobotMovement()
+
+    if actual_x > target_x:
+        move.robot_forward()
+        print('moving forward')
+    else:
+        move.robot_stop()
+
+    if one_meter_counter % 10 == 0:
+        print('one_meter_counter exceeded')
+        one_meter_counter = 1
+        move_precisely = False
+        
 if __name__ == '__main__':
     
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
@@ -252,8 +271,9 @@ if __name__ == '__main__':
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     #this is the super loop
     faced_marker_counter = 1
+    one_meter_counter = 1
     while(True):
-        print('angle=' + str(angle))
+        #print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
             # are any markers detected?
@@ -272,11 +292,14 @@ if __name__ == '__main__':
                 elif moved_to_1m == False and x > 1.5:
                     move_robot_movebase()
                 #check if robot has stoped and then start turning
-                elif robot_moving_counter > 15:
+                elif robot_moving_counter > 10:
                     print('robot moving counter exceeded')
                     faced_marker = False
+                    move_precisely = True
                 else:
                     print('procastinating')
+                if move_precisely == True and faced_marker == True:
+                    move_robot_precisely()
 
             else:
                 print('markers not detected')

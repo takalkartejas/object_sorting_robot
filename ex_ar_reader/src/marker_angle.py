@@ -1,4 +1,4 @@
-#! /usr/bin/env python3
+#! /usr/bin/env python
 '''add imports here'''
 import numpy as np
 import rospy
