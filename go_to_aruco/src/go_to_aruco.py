@@ -25,16 +25,10 @@ qy = 0
 qz = 0
 qw = 0
 marker_id = 0
-# This flag indicates that it is already decided which marker to follow
-#all the above global data is from that decided marker
-marker_decided = 0
-# flag indicating that robot is facing marker
-faced_marker = False
-faced_marker_counter = 0
-moved_to_1m = False
-robot_moving_counter = 0
+
 # the decided id
 id_ = 0
+
 #all data from amcl_pose topic
 rob_x = 0
 rob_y = 0
@@ -44,9 +38,9 @@ rob_qw = 0
 goal_y = 0
 goal_x = 0
 
+# angle from marker_angle
 angle = 2000
 
-move_precisely = False
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -217,7 +211,8 @@ def face_the_marker():
     if faced_marker_counter % 10 == 0:
         print('face_marker_counter exceeded')
         faced_marker_counter = 1
-        faced_marker = True
+        
+
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
@@ -241,6 +236,8 @@ def move_robot_movebase():
     client.send_goal(Goal, feedback_cb = actioncallback)
     moved_to_1m = True
     
+
+
 def move_robot_precisely():
     global one_meter_counter, move_precisely, x
     # this linear eqn. is dervied using regression by manully find the values 
@@ -259,20 +256,37 @@ def move_robot_precisely():
         one_meter_counter = 1
         move_precisely = False
         
+
+
 if __name__ == '__main__':
     
+
+    '''rospy related content'''
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
     rospy.Subscriber('/marker_angle', Float32 , marker_angle_callback)
+    pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('go_to_aruco')
-    #client server for movebase
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
     client.wait_for_server()
-    pub = rospy.Publisher('servoing_cmd_vel', Twist)
-    #this is the super loop
+
+
+    '''flags and counters'''
+    #flags
+    move_precisely = False
+    faced_marker = False 
+    marker_decided = 0
+    moved_to_1m = False
+    
+    #counters
+    faced_marker_counter = 0
+    robot_moving_counter = 0
     faced_marker_counter = 1
     one_meter_counter = 1
-    while(True):
+
+
+
+    while not rospy.is_shutdown:
         #print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
@@ -287,8 +301,10 @@ if __name__ == '__main__':
 
                 #if not facing the marker face the marker
                 elif faced_marker == False: 
-                    robot_moving_counter = 0
                     face_the_marker()
+                    faced_marker = True
+                    robot_moving_counter = 0
+
                 elif moved_to_1m == False and x > 1.5:
                     move_robot_movebase()
                 #check if robot has stoped and then start turning
