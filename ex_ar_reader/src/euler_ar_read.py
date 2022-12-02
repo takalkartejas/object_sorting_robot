@@ -39,7 +39,7 @@ def callback(msg):
         ey = math.degrees(ey)
         ez = math.degrees(ez)
         itr = i
-        #print('id='+ str(marker_id) + ' itr=' + str(itr) + ' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
+        print('id='+ str(marker_id) + ' itr=' + str(itr) + ' ex=' + str(ex) + ' ey=' + str(ey) + ' ez=' + str(ez))
         
         euler.ex = ex
         euler.ey = ey

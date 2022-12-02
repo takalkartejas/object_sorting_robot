@@ -265,7 +265,7 @@ def move_robot_1m():
         
 def align_robot():
     global angle, x, rob_x, rob_y, rob_qw, rob_qz, align_using_movebase
-    global start_incr_robot_moving_counter,robot_moving_counter 
+    global start_incr_robot_moving_counter,robot_moving_counter,run_align_robot
     marker_angle = math.pi*angle/ 180
     marker_x = 0.8122*x + 0.006213
     move = RobotMovement()
@@ -274,6 +274,7 @@ def align_robot():
         print('error finding angle')
     elif marker_angle == 0:
         print('already aligned')
+        run_align_robot = False
     else:
         cos_marker = math.cos(marker_angle)
         sin_marker = math.sin(marker_angle)
@@ -297,14 +298,9 @@ def align_robot():
         if align_using_movebase == True:
             move_base_client(target_x, target_y, z,w)
             align_using_movebase = False
+            run_align_robot = False
             start_incr_robot_moving_counter = True
-        if robot_moving_counter > 5:
-            if ref_y > 0 :
-                 while abs(y) > 0.5:
-                    move.robot_turn_left
-            if ref_y < 0 :
-                 while abs(y) > 0:
-                    move.robot_turn_left                    
+                  
 
                 
    
@@ -357,6 +353,7 @@ if __name__ == '__main__':
         #print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
+            print(robot_moving_counter)
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
                 
