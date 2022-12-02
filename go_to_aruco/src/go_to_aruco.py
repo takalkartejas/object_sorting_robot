@@ -163,18 +163,18 @@ def ar_pose_marker_callback(msg):
 def update_global_values():
     global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
     
-    for i in range(np.size(msg1.markers)):
+    #for i in range(np.size(msg1.markers)):
     # The position of id_ may shift so always verify if the pos matches with required id and 
     # then save the data in the variables
       #  if msg1.markers[i].id == id_:
-        marker_id = msg1.markers[i].id
-        x = msg1.markers[i].pose.pose.position.x
-        y = msg1.markers[i].pose.pose.position.y
-        z = msg1.markers[i].pose.pose.position.z
-        qx = msg1.markers[i].pose.pose.orientation.x             
-        qy = msg1.markers[i].pose.pose.orientation.y
-        qz = msg1.markers[i].pose.pose.orientation.z
-        qw = msg1.markers[i].pose.pose.orientation.w  
+    marker_id = msg1.markers[0].id
+    x = msg1.markers[0].pose.pose.position.x
+    y = msg1.markers[0].pose.pose.position.y
+    z = msg1.markers[0].pose.pose.position.z
+    qx = msg1.markers[0].pose.pose.orientation.x             
+    qy = msg1.markers[0].pose.pose.orientation.y
+    qz = msg1.markers[0].pose.pose.orientation.z
+    qw = msg1.markers[0].pose.pose.orientation.w  
 
 
 #user will decide which marker to follow amongst all identified markers
