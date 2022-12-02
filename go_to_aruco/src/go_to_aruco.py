@@ -162,18 +162,19 @@ def ar_pose_marker_callback(msg):
 # it is called in a callback function and not the superloop 
 def update_global_values():
     global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
+    
     for i in range(np.size(msg1.markers)):
     # The position of id_ may shift so always verify if the pos matches with required id and 
     # then save the data in the variables
-        if msg1.markers[i].id == id_:
-            marker_id = msg1.markers[i].id
-            x = msg1.markers[i].pose.pose.position.x
-            y = msg1.markers[i].pose.pose.position.y
-            z = msg1.markers[i].pose.pose.position.z
-            qx = msg1.markers[i].pose.pose.orientation.x             
-            qy = msg1.markers[i].pose.pose.orientation.y
-            qz = msg1.markers[i].pose.pose.orientation.z
-            qw = msg1.markers[i].pose.pose.orientation.w  
+      #  if msg1.markers[i].id == id_:
+        marker_id = msg1.markers[i].id
+        x = msg1.markers[i].pose.pose.position.x
+        y = msg1.markers[i].pose.pose.position.y
+        z = msg1.markers[i].pose.pose.position.z
+        qx = msg1.markers[i].pose.pose.orientation.x             
+        qy = msg1.markers[i].pose.pose.orientation.y
+        qz = msg1.markers[i].pose.pose.orientation.z
+        qw = msg1.markers[i].pose.pose.orientation.w  
 
 
 #user will decide which marker to follow amongst all identified markers
@@ -245,7 +246,8 @@ def move_robot_movebase():
 def move_robot_1m():
     global one_meter_counter, run_move_robot_1m, x, run_align_robot, run_face_the_marker
     # this linear eqn. is dervied using regression by manully find the values 
-    actual_x = 0.8122*x + 0.006213 
+    #actual_x = 0.8122*x + 0.006213 
+    actual_x = x
     target_x = 1
     move = RobotMovement()
 
@@ -353,10 +355,10 @@ if __name__ == '__main__':
         #print('angle=' + str(angle))
         #is there any data in messege?
         if msg1:
+            
             print(robot_moving_counter)
             # are any markers detected?
             if np.size(msg1.markers) > 0 :
-                
                 
                 
                 #decide which marker to follow
@@ -373,11 +375,13 @@ if __name__ == '__main__':
 
 
                 elif run_move_robot_movebase == True:
-                    if x> 1.5:  
+                    if x > 1.5:  
+                        print('im here')
                         move_robot_movebase()
                         run_move_robot_movebase =False
                         start_incr_robot_moving_counter = True
                     else:
+                        print('im there')
                         run_move_robot_movebase =False
                         run_move_robot_1m = True
                     
@@ -391,8 +395,8 @@ if __name__ == '__main__':
                 elif run_move_robot_1m == True:
                     move_robot_1m()
 
-                elif run_align_robot == True:
-                    align_robot()
+                # elif run_align_robot == True:
+                #     align_robot()
                     
                 else:
                     print('procastinating \n')             
