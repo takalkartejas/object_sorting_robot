@@ -1,0 +1,5 @@
+<launch>
+  <!-- My Package launch file -->
+  <node pkg="ex_moveit" type="play_motion.py" name="play_motion_client" output="screen"> </node>
+
+</launch>
