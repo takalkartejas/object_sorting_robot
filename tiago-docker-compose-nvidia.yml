@@ -19,7 +19,8 @@ services:
         - /tmp/.X11-unix:/tmp/.X11-unix
         - $HOME/.Xauthority:/root/.Xauthority
         - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
-    command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=robo_lab/model.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3.0 -y 5.0 -z 0.0 -R 0.0 -P 0.0 -Y 0.0"
+        - /home/tejas/catkin_ws/src/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
+    command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=robo_lab/model.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3.0 -y 5.0 -z 0.0 -R 0.0 -P 0.0 -Y 0.0" use_moveit_camera:=true
 
   tiago-workspace:
     container_name: aamr-tiago-workspace

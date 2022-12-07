@@ -1,42 +1,49 @@
 <?xml version="1.0" ?>
-<sdf version="1.4">
-  <model name="alvar_marker_8_cube">
-    <static>1</static>
-    <include name="bottom">
-      <uri>model://marker/alvar_marker_8</uri>
-      <pose>0 0 0   0 0 0</pose>
-      <static>1</static>
-    </include>
+<sdf version="1.5">
+  <model name="beer">
+    <static>true</static>
+    <turnGravityOff>true</turnGravityOff>
 
-    <include name="top">
-      <uri>model://marker/alvar_marker_8</uri>
-      <pose>0 0 0.05   0 0 0</pose>
-      <static>1</static>
-    </include>
+    <link name="slurp">
+      <pose>0 0 0.2 0 0 0</pose>
+      <visual name="visual">
+        <geometry>
+          <cylinder>
+            <radius>0.1</radius>
+            <length>0.4</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://beer/materials/scripts</uri>
+            <uri>model://beer/materials/textures</uri>
+            <name>Beer/Diffuse</name>
+          </script>
+        </material>
+      </visual>
+    </link>
 
-    <include name="left">
-      <uri>model://marker/alvar_marker_8</uri>
-      <pose>0 -0.025 0.025   1.57 0 0</pose>
-      <static>1</static>
-    </include>
-
-    <include name="right">
-      <uri>model://marker/alvar_marker_8</uri>
-      <pose>0 0.025 0.025   1.57 0 0</pose>
-      <static>1</static>
-    </include>
-
-    <include name="front">
-      <uri>model://marker/alvar_marker_8</uri>
-      <pose>-0.025 0 0.025   0 1.57 0</pose>
-      <static>1</static>
-    </include>
-
-    <include name="back">
-      <uri>model://marker/alvar_marker_8</uri>
-      <pose>0.025 0 0.025   0 1.57 0</pose>
-      <static>1</static>
-    </include>
-
+    <link name="circle">
+      <pose>0 0 0.01 0 0 0</pose>
+      <visual name="visual">
+        <material>
+          <!-- color for circle -->
+          <ambient> 0 1 0 0</ambient>
+        </material>
+        <geometry>
+          <cylinder>
+            <radius>0.5</radius>
+            <length>0.01</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://beer/materials/scripts</uri>
+            <uri>model://beer/materials/textures</uri>
+            <name>Beer/Diffuse</name>
+          </script>
+        </material>
+      </visual>
+    </link>
   </model>
 </sdf>
