@@ -1,0 +1,5 @@
+<launch>
+  <!-- My Package launch file -->
+  <node pkg="moveit_exercises" type="cartesian_space_planning.py" name="cartesian_space_planning" output="screen"> </node>
+
+</launch>
