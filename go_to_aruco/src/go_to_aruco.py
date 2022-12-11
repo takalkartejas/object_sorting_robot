@@ -1,9 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 import math
 from time import sleep
 import numpy as np
 import rospy
-#from ar_track_alvar_msgs.msg import AlvarMarkers
+from ar_track_alvar_msgs.msg import AlvarMarkers
 from geometry_msgs.msg import Twist
 from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
@@ -168,16 +168,14 @@ def ar_pose_marker_callback(msg):
 # it is called in a callback function and not the superloop 
 
 def init():
-    global msg1, state
+    global msg1, event
     if msg1:   
         if np.size(msg1.markers) > 0 : 
-            State = state.sDecide_marker
-            return State
-        else:    
-            print('markers not detected \n')    
+            return event.eMarkerDetected
+        else:     
+            return event.eMarkerNotDetected
     else:
-        print('markers not detected \n')
-            
+        return event.eMarkerNotDetected    
                    
 def update_global_values():
     global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
@@ -202,7 +200,7 @@ def decide_marker():
     global msg1
     global id_
     marker_id = []
-
+    global event
     # if muliple markers are present then ask which marker to follow
     if msg1:
         if np.size(msg1.markers) > 1:
@@ -214,36 +212,44 @@ def decide_marker():
             print('enter which marker id to follow (int):')
             id_ = int(input())
             print('following marker id:- ' + str(id_))
+            return event.eFollowingMarker
             
-        
         # if only 1 marker follow it
-        else:
+        elif np.size(msg1.markers) == 1:
             id_ = msg1.markers[0].id
             print('following marker id:- ' + str(id_))
-            
+            return event.eFollowingMarker
+        else:
+            return event.eMarkerNotDetected
+    else:
+        return event.eMarkerNotDetected
 
 # this function will make the robot face the marker
 def face_towards_marker():
-    global y, faced_marker_counter, run_face_the_marker, run_move_robot_movebase
+    global y, faced_marker_period, run_face_the_marker, run_move_robot_movebase, msg1, TimeSliceCounter, event
     
         #object of the class Robot movement
-    move = RobotMovement()
-    #face towards the aruco marker
-    if y > 0.05:
-        move.robot_turn_left()
+    if np.size(msg1.markers) > 0 :
+        move = RobotMovement()
+        #face towards the aruco marker
+        if TimeSliceCounter % faced_marker_period == 0:
+            return event.eFacingTowardsMarker
+        elif y > 0.05:
+            move.robot_turn_left()
+            return event.eMoving
+        elif y < -0.05:
+            move.robot_turn_right()
+            return event.eMoving
 
-    elif y < -0.05:
-        move.robot_turn_right()
+        else:
+            move.robot_stop()
+            return event.eStopped
+            
+
 
     else:
-        move.robot_stop()
-        faced_marker_counter += 1
+         print('unable to see marker') 
 
-    if faced_marker_counter % 5 == 0:
-        print('face_marker_counter exceeded')
-        faced_marker_counter = 1
-        run_face_the_marker = False
-            
 
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
@@ -336,6 +342,14 @@ def move_base_client(goal_x,goal_y,goal_qz,goal_qw):
     Goal.target_pose.pose.orientation.w = goal_qw
     client.send_goal(Goal, feedback_cb = actioncallback)       
 
+class event(Enum):
+    eNone = 0
+    eMarkerNotDetected = 1
+    eMarkerDetected = 2
+    eFollowingMarker = 3
+    eStopped = 4
+    eMoving = 5
+    eFacingTowardsMarker = 6
 
 
 class state(Enum):
@@ -347,25 +361,21 @@ class state(Enum):
     sGet_angle = 5
     sMove_robot_movebase = 6
 
+State = state.sInit
 
 def state_machine():
     global TimeSliceCounter
     TimeSliceCounter += 1
-    #decide event
-    
-    # decide state
-    global state
-    
-    State = state.sInit
+
+    global state, State
+   
     
     if State == state.sInit:        
-        State = init()
-    # elif State == state.sDecide_marker:
-    #     State = decide_marker()
-    # elif State == state.sRun_update_global_values:
-    #     State = run_update_global_values()    
-    # elif State == state.sface_towards_marker:
-    #     State = face_towards_marker()
+        Event = init()
+    elif State == state.sDecide_marker:
+        Event = decide_marker()
+    elif State == state.sface_towards_marker:
+        Event = face_towards_marker()
     # elif State == state.sMove_robot_to_1m:
     #     State = move_robot_to_1m()
     # elif State == state.sMove_robot_movebase:
@@ -373,6 +383,26 @@ def state_machine():
     # else:
     #     State = init()
 
+    print('\n state= ' + str(State) + ' event= ' + str(Event))
+    global event
+    #state transitions
+    if State == state.sInit and Event == event.eMarkerNotDetected:
+        State = state.sInit
+    elif State == state.sInit and Event == event.eMarkerDetected:
+        State = state.sDecide_marker  
+        TimeSliceCounter = 0
+
+    elif State == state.sDecide_marker and Event == event.eMarkerNotDetected:
+        State = state.sInit       
+    elif State == state.sDecide_marker and Event == event.eFollowingMarker:
+        State = state.sface_towards_marker      
+        TimeSliceCounter = 0
+    
+    elif State == state.sface_towards_marker and Event == event.eMoving:
+        State = state.sface_towards_marker
+        TimeSliceCounter = 0
+
+    Event = event.eNone
 '''flags and counters'''
 #flags
 run_decide_marker = True
@@ -384,7 +414,7 @@ run_align_robot = False
 align_using_movebase = True
 
 #counters
-faced_marker_counter = 1
+faced_marker_period = 5
 robot_moving_counter = 1
 one_meter_counter = 1
 
@@ -392,7 +422,7 @@ if __name__ == '__main__':
     
 
     '''rospy related content'''
-    #rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
+    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
     rospy.Subscriber('/marker_angle', Float32 , marker_angle_callback)
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
