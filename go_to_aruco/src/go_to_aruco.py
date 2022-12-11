@@ -1,9 +1,9 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 import math
 from time import sleep
 import numpy as np
 import rospy
-from ar_track_alvar_msgs.msg import AlvarMarkers
+#from ar_track_alvar_msgs.msg import AlvarMarkers
 from geometry_msgs.msg import Twist
 from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
@@ -166,6 +166,19 @@ def ar_pose_marker_callback(msg):
 '''robot related functions'''
 # This function will update the global values of the decided markers
 # it is called in a callback function and not the superloop 
+
+def init():
+    global msg1, state
+    if msg1:   
+        if np.size(msg1.markers) > 0 : 
+            State = state.sDecide_marker
+            return State
+        else:    
+            print('markers not detected \n')    
+    else:
+        print('markers not detected \n')
+            
+                   
 def update_global_values():
     global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
 
@@ -324,6 +337,7 @@ def move_base_client(goal_x,goal_y,goal_qz,goal_qw):
     client.send_goal(Goal, feedback_cb = actioncallback)       
 
 
+
 class state(Enum):
     sInit = 0
     sDecide_marker = 1
@@ -335,30 +349,29 @@ class state(Enum):
 
 
 def state_machine():
-    
+    global TimeSliceCounter
     TimeSliceCounter += 1
     #decide event
     
-
-
     # decide state
     global state
-    state = state()
+    
     State = state.sInit
-    if State == state.sInit:
+    
+    if State == state.sInit:        
         State = init()
-    elif State == state.sDecide_marker:
-        State = decide_marker()
-    elif State == state.sRun_update_global_values:
-        State = run_update_global_values()    
-    elif State == state.sface_towards_marker:
-        State = face_towards_marker()
-    elif State == state.sMove_robot_to_1m:
-        State = move_robot_to_1m()
-    elif State == state.sMove_robot_movebase:
-        State = move_robot_movebase()    
-    else:
-        State = init()
+    # elif State == state.sDecide_marker:
+    #     State = decide_marker()
+    # elif State == state.sRun_update_global_values:
+    #     State = run_update_global_values()    
+    # elif State == state.sface_towards_marker:
+    #     State = face_towards_marker()
+    # elif State == state.sMove_robot_to_1m:
+    #     State = move_robot_to_1m()
+    # elif State == state.sMove_robot_movebase:
+    #     State = move_robot_movebase()    
+    # else:
+    #     State = init()
 
 '''flags and counters'''
 #flags
@@ -379,74 +392,76 @@ if __name__ == '__main__':
     
 
     '''rospy related content'''
-    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
+    #rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
     rospy.Subscriber('/marker_angle', Float32 , marker_angle_callback)
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('go_to_aruco')
-    client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
-    client.wait_for_server()
-    state_result = client.get_state()
+    #client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
+    #client.wait_for_server()
+    #state_result = client.get_state()
 
 
     while(True):
+        #print('hello')
+        state_machine()
         #print('state result=' + str(state_result))
         #print('angle=' + str(angle))
         #is there any data in messege?
-        if msg1:
+        # if msg1:
             
-            print(robot_moving_counter)
-            # are any markers detected?
-            if np.size(msg1.markers) > 0 :
+        #     print(robot_moving_counter)
+        #     # are any markers detected?
+        #     if np.size(msg1.markers) > 0 :
                 
                 
-                #decide which marker to follow
-                if run_decide_marker == True:
-                    decide_marker()
-                    run_decide_marker = False
-                    run_face_the_marker = True
+        #         #decide which marker to follow
+        #         if run_decide_marker == True:
+        #             decide_marker()
+        #             run_decide_marker = False
+        #             run_face_the_marker = True
                
-               # rotate robot to face towards marker
-                elif run_face_the_marker == True: 
-                    face_the_marker()
-                    robot_moving_counter = 0
-                    start_incr_robot_moving_counter = False
+        #        # rotate robot to face towards marker
+        #         elif run_face_the_marker == True: 
+        #             face_the_marker()
+        #             robot_moving_counter = 0
+        #             start_incr_robot_moving_counter = False
 
 
-                elif run_move_robot_movebase == True:
-                    if x > 1.5:  
-                        print('im here')
-                        move_robot_movebase()
-                        run_move_robot_movebase =False
-                        start_incr_robot_moving_counter = True
-                    else:
-                        print('im there')
-                        run_move_robot_movebase =False
-                        run_move_robot_1m = True
+        #         elif run_move_robot_movebase == True:
+        #             if x > 1.5:  
+        #                 print('im here')
+        #                 move_robot_movebase()
+        #                 run_move_robot_movebase =False
+        #                 start_incr_robot_moving_counter = True
+        #             else:
+        #                 print('im there')
+        #                 run_move_robot_movebase =False
+        #                 run_move_robot_1m = True
                     
 
-                #check if robot has stoped and then start turning
-                elif robot_moving_counter > 10:
-                    print('robot moving counter exceeded, turning')
-                    run_face_the_marker = True
-                    run_move_robot_1m = True
+        #         #check if robot has stoped and then start turning
+        #         elif robot_moving_counter > 10:
+        #             print('robot moving counter exceeded, turning')
+        #             run_face_the_marker = True
+        #             run_move_robot_1m = True
 
-                elif run_move_robot_1m == True:
-                    move_robot_1m()
+        #         elif run_move_robot_1m == True:
+        #             move_robot_1m()
 
-                # elif run_align_robot == True:
-                #     align_robot()
+        #         # elif run_align_robot == True:
+        #         #     align_robot()
                     
-                else:
-                    print('procastinating \n')             
+        #         else:
+        #             print('procastinating \n')             
 
-            else:
-                print('markers not detected \n')
+        #     else:
+        #         print('markers not detected \n')
             
-        else:
-            print('markers not detected \n')
-        if start_incr_robot_moving_counter == True:
-            robot_moving_counter += 1  
+        # else:
+        #     print('markers not detected \n')
+        # if start_incr_robot_moving_counter == True:
+        #     robot_moving_counter += 1  
         sleep(1)
 
  
