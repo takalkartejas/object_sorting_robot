@@ -42,6 +42,7 @@ goal_x = 0
 # angle from marker_angle
 angle = 2000
 
+TimeSliceCounter = 0
 
 
 
@@ -158,14 +159,6 @@ def ar_pose_marker_callback(msg):
         update_global_values()
 
 
-class state (Enum):
-    sInit = 0
-    sDecide_marker = 1
-    sRun_update_global_values = 2
-    sface_towards_marker = 3
-    sMove_robot_to_1m =4
-    sGet_angle = 5
-    sMove_robot_movebase = 6
 
 
 
@@ -217,7 +210,7 @@ def decide_marker():
             
 
 # this function will make the robot face the marker
-def face_the_marker():
+def face_towards_marker():
     global y, faced_marker_counter, run_face_the_marker, run_move_robot_movebase
     
         #object of the class Robot movement
@@ -256,7 +249,7 @@ def move_robot_movebase():
    
     
 
-def move_robot_1m():
+def move_robot_to_1m():
     global one_meter_counter, run_move_robot_1m, x, run_align_robot, run_face_the_marker
     # this linear eqn. is dervied using regression by manully find the values 
     #actual_x = 0.8122*x + 0.006213 
@@ -331,8 +324,41 @@ def move_base_client(goal_x,goal_y,goal_qz,goal_qw):
     client.send_goal(Goal, feedback_cb = actioncallback)       
 
 
+class state(Enum):
+    sInit = 0
+    sDecide_marker = 1
+    sRun_update_global_values = 2
+    sface_towards_marker = 3
+    sMove_robot_to_1m =4
+    sGet_angle = 5
+    sMove_robot_movebase = 6
+
+
+def state_machine():
+    
+    TimeSliceCounter += 1
+    #decide event
     
 
+
+    # decide state
+    global state
+    state = state()
+    State = state.sInit
+    if State == state.sInit:
+        State = init()
+    elif State == state.sDecide_marker:
+        State = decide_marker()
+    elif State == state.sRun_update_global_values:
+        State = run_update_global_values()    
+    elif State == state.sface_towards_marker:
+        State = face_towards_marker()
+    elif State == state.sMove_robot_to_1m:
+        State = move_robot_to_1m()
+    elif State == state.sMove_robot_movebase:
+        State = move_robot_movebase()    
+    else:
+        State = init()
 
 '''flags and counters'''
 #flags
