@@ -10,6 +10,7 @@ from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedb
 import actionlib
 import math
 from std_msgs.msg import Float32
+from enum import Enum
 
 '''initialize all golbal variables here'''
 # msg1 should contain all data of ar_marker_pose topic
@@ -155,6 +156,18 @@ def ar_pose_marker_callback(msg):
     
     if run_decide_marker == False:
         update_global_values()
+
+
+class state (Enum):
+    sInit = 0
+    sDecide_marker = 1
+    sRun_update_global_values = 2
+    sface_towards_marker = 3
+    sMove_robot_to_1m =4
+    sGet_angle = 5
+    sMove_robot_movebase = 6
+
+
 
 
 '''robot related functions'''
