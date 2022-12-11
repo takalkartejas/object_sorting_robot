@@ -234,9 +234,9 @@ def face_towards_marker():
         #face towards the aruco marker
         if TimeSliceCounter % faced_marker_period == 0:
             if face_towards_marker2:
-                return event.eFacedTowardaMaker2
+                return event.eFacedTowardsMaker2
             else:
-                return event.eFacedTowardaMaker1
+                return event.eFacedTowardsMaker1
         
         elif y > 0.05:
             move.robot_turn_left()
@@ -276,7 +276,7 @@ def move_robot_to_1m():
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
     
-    global rob_qw, rob_qz, rob_x, rob_y, x, moved_to_1m, goal_x, goal_y
+    global rob_qw, rob_qz, rob_x, rob_y, x, goal_x, goal_y
     # here the robot is already facing the marker
     # give it the position 1 m away in the direction it is looking at
     
@@ -351,8 +351,8 @@ class event(Enum):
     eStopped = 4
     eMoving = 5
     eTargetReached = 6
-    eFacedTowardaMaker1 = 7
-    eFacedTowardaMaker2 = 8
+    eFacedTowardsMaker1 = 7
+    eFacedTowardsMaker2 = 8
     eReached1m = 9
 
 class state(Enum):
@@ -365,12 +365,12 @@ class state(Enum):
     sMove_robot_movebase = 6
 
 State = state.sInit
-
+Event = event.eNone
 def state_machine():
     global TimeSliceCounter
     TimeSliceCounter += 1
     global face_towards_marker2
-    global state, State
+    global state, State, Event
    
     
     if State == state.sInit:        
@@ -385,9 +385,7 @@ def state_machine():
     #     State = move_robot_movebase()    
     # else:
     #     State = init()
-    if not event:
-        Event = event.eNone
-        
+
     print('\n state= ' + str(State) + ' event= ' + str(Event))
     global event
     #state transitions
@@ -406,11 +404,11 @@ def state_machine():
     elif State == state.sface_towards_marker and Event == event.eMoving:
         State = state.sface_towards_marker
         TimeSliceCounter = 0
-    elif State == state.sface_towards_marker and Event == event.eFacedTowardaMaker1:
+    elif State == state.sface_towards_marker and Event == event.eFacedTowardsMaker1:
         State = state.sMove_robot_to_1m
         TimeSliceCounter = 0
 
-    elif State == state.sface_towards_marker and Event == event.eFacedTowardaMaker2:
+    elif State == state.sface_towards_marker and Event == event.eFacedTowardsMaker2:
         State = state.sMove_robot_movebase
         TimeSliceCounter = 0
 
