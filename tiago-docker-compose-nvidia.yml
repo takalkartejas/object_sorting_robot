@@ -41,4 +41,4 @@ services:
         - /tmp/.X11-unix:/tmp/.X11-unix
         - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
         - $HOME/.Xauthority:/root/.Xauthority
-    command: tail -f /dev/null
+    command: tail -f /dev/null 
