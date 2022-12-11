@@ -226,14 +226,18 @@ def decide_marker():
 
 # this function will make the robot face the marker
 def face_towards_marker():
-    global y, faced_marker_period, run_face_the_marker, run_move_robot_movebase, msg1, TimeSliceCounter, event
-    
+    global y, faced_marker_period, face_towards_marker2, msg1, TimeSliceCounter, event
+
         #object of the class Robot movement
     if np.size(msg1.markers) > 0 :
         move = RobotMovement()
         #face towards the aruco marker
         if TimeSliceCounter % faced_marker_period == 0:
-            return event.eFacingTowardsMarker
+            if face_towards_marker2:
+                return event.eFacedTowardaMaker2
+            else:
+                return event.eFacedTowardaMaker1
+        
         elif y > 0.05:
             move.robot_turn_left()
             return event.eMoving
@@ -244,13 +248,31 @@ def face_towards_marker():
         else:
             move.robot_stop()
             return event.eStopped
-            
-
-
     else:
-         print('unable to see marker') 
+         return event.eMarkerNotDetected
+
+def move_robot_to_1m():
+    global one_meter_period, run_move_robot_1m, x, run_align_robot, run_face_the_marker, event, TimeSliceCounter 
+    # this linear eqn. is dervied using regression by manully find the values 
+    #actual_x = 0.8122*x + 0.006213 
+    actual_x = x
+    target_x = 1
+    move = RobotMovement()
+
+    if TimeSliceCounter % one_meter_period == 0:
+        return event.eReached1m
+        
+    elif actual_x > target_x:
+        move.robot_forward()
+        return event.eMoving
+    else:
+        move.robot_stop()
+        return event.eStopped
 
 
+        
+        
+  
 # this function will move the robot initially approximately 1m from the marker
 def move_robot_movebase():
     
@@ -268,28 +290,7 @@ def move_robot_movebase():
    
     
 
-def move_robot_to_1m():
-    global one_meter_counter, run_move_robot_1m, x, run_align_robot, run_face_the_marker
-    # this linear eqn. is dervied using regression by manully find the values 
-    #actual_x = 0.8122*x + 0.006213 
-    actual_x = x
-    target_x = 1
-    move = RobotMovement()
-
-    if actual_x > target_x:
-        move.robot_forward()
-        print('moving forward')
-    else:
-        move.robot_stop()
-        one_meter_counter += 1
-
-    if one_meter_counter % 5 == 0:
-        print('one_meter_counter exceeded')
-        one_meter_counter = 1
-        run_move_robot_1m = False
-        run_face_the_marker = True
-        run_align_robot = True
-        
+      
 def align_robot():
     global angle, x, rob_x, rob_y, rob_qw, rob_qz, align_using_movebase
     global start_incr_robot_moving_counter,robot_moving_counter,run_align_robot
@@ -349,8 +350,10 @@ class event(Enum):
     eFollowingMarker = 3
     eStopped = 4
     eMoving = 5
-    eFacingTowardsMarker = 6
-
+    eTargetReached = 6
+    eFacedTowardaMaker1 = 7
+    eFacedTowardaMaker2 = 8
+    eReached1m = 9
 
 class state(Enum):
     sInit = 0
@@ -366,7 +369,7 @@ State = state.sInit
 def state_machine():
     global TimeSliceCounter
     TimeSliceCounter += 1
-
+    global face_towards_marker2
     global state, State
    
     
@@ -376,13 +379,15 @@ def state_machine():
         Event = decide_marker()
     elif State == state.sface_towards_marker:
         Event = face_towards_marker()
-    # elif State == state.sMove_robot_to_1m:
-    #     State = move_robot_to_1m()
+    elif State == state.sMove_robot_to_1m:
+        Event = move_robot_to_1m()
     # elif State == state.sMove_robot_movebase:
     #     State = move_robot_movebase()    
     # else:
     #     State = init()
-
+    if not event:
+        Event = event.eNone
+        
     print('\n state= ' + str(State) + ' event= ' + str(Event))
     global event
     #state transitions
@@ -401,8 +406,22 @@ def state_machine():
     elif State == state.sface_towards_marker and Event == event.eMoving:
         State = state.sface_towards_marker
         TimeSliceCounter = 0
+    elif State == state.sface_towards_marker and Event == event.eFacedTowardaMaker1:
+        State = state.sMove_robot_to_1m
+        TimeSliceCounter = 0
 
-    Event = event.eNone
+    elif State == state.sface_towards_marker and Event == event.eFacedTowardaMaker2:
+        State = state.sMove_robot_movebase
+        TimeSliceCounter = 0
+
+    elif State == state.sMove_robot_to_1m and Event == event.eMoving:
+        State = state.sMove_robot_to_1m
+        TimeSliceCounter = 0
+    elif State == state.sMove_robot_to_1m and Event == event.eReached1m:
+        State = state.sface_towards_marker
+        face_towards_marker2 = True
+        TimeSliceCounter = 0
+
 '''flags and counters'''
 #flags
 run_decide_marker = True
@@ -412,11 +431,11 @@ run_move_robot_1m = False
 start_incr_robot_moving_counter = False
 run_align_robot = False
 align_using_movebase = True
-
+face_towards_marker2 = False
 #counters
 faced_marker_period = 5
-robot_moving_counter = 1
-one_meter_counter = 1
+robot_moving_period = 5
+one_meter_period = 5
 
 if __name__ == '__main__':
     
