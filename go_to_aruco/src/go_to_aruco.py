@@ -10,36 +10,20 @@ from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedb
 import actionlib
 import math
 from std_msgs.msg import Float32
+from enum import Enum
 
 '''initialize all golbal variables here'''
-# msg1 should contain all data of ar_marker_pose topic
-msg1 = 0
+#  marker should contain all data of ar_marker_pose topic
+marker = 0
 # to publish to cmd_vel
 vel = Twist()
-# all data of ar_marker_pose topic
-x = 0
-y = 0
-z = 0
-qx = 0
-qy = 0
-qz = 0
-qw = 0
-marker_id = 0
-
-# the decided id
-id_ = 0
 
 #all data from amcl_pose topic
-rob_x = 0
-rob_y = 0
-rob_z = 0
-rob_qz = 0
-rob_qw = 0
-goal_y = 0
-goal_x = 0
+robot_pose = 0
 
 # angle from marker_angle
 angle = 2000
+
 
 
 
@@ -140,201 +124,298 @@ def actioncallback(values):
     
 #callback function for amcl_pose topic
 def amcl_pose_callback(Pose):
-    global rob_x, rob_y, rob_z, rob_qz, rob_qw
-    rob_x = Pose.pose.pose.position.x
-    rob_y = Pose.pose.pose.position.y
-    rob_z = Pose.pose.pose.position.z
-    rob_qz = Pose.pose.pose.orientation.z
-    rob_qw = Pose.pose.pose.orientation.w
-
+    global robot_pose
+    robot_pose = Pose
+    align = AligningWithMarker()
+    
 
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
-    global msg1 
-    msg1 = msg
+    global marker 
+    align = AligningWithMarker()
+    marker = msg
     
-    if run_decide_marker == False:
-        update_global_values()
+    
 
 
-'''robot related functions'''
-# This function will update the global values of the decided markers
-# it is called in a callback function and not the superloop 
-def update_global_values():
-    global x, y, z, qx, qy, qz, qw, marker_id, id_, msg1 
 
-    for i in range(np.size(msg1.markers)):
-    # The position of id_ may shift so always verify if the pos matches with required id and 
-    # then save the data in the variables
-        if msg1.markers[i].id == id_:
-            marker_id = msg1.markers[i].id
-            x = msg1.markers[i].pose.pose.position.x
-            y = msg1.markers[i].pose.pose.position.y
-            z = msg1.markers[i].pose.pose.position.z
-            qx = msg1.markers[i].pose.pose.orientation.x             
-            qy = msg1.markers[i].pose.pose.orientation.y
-            qz = msg1.markers[i].pose.pose.orientation.z
-            qw = msg1.markers[i].pose.pose.orientation.w  
+class AligningWithMarker():
+
+    '''robot related functions'''
+    # This function will update the global values of the decided markers
+    # it is called in a callback function and not the superloop 
+    def __init__(self):
+        global marker
+        self.id_ = 0
+        #flags
+        self.start_incr_robot_moving_counter = False
+        self.align_using_movebase = True
+        self.face_towards_marker2 = False
+        #counters
+        self.faced_marker_period = 5
+        self.robot_moving_counter = 1
+        self.one_meter_period = 5
+        self.TimeSliceCounter = 0
+        #for state machine
+        self.State = self.state.sInit
+        self.Event = self.event.eNone
+        #marker
+        self.marker_id = 0
+        self.x = 0
+        self.y = 0
+        self.z = 0
+        self.qx = 0           
+        self.qy = 0
+        self.qz = 0
+        self.qw = 0 
 
 
-#user will decide which marker to follow amongst all identified markers
-def decide_marker():
-    global marker_decided
-    global msg1
-    global id_
-    marker_id = []
-
-    # if muliple markers are present then ask which marker to follow
-    if msg1:
-        if np.size(msg1.markers) > 1:
-            print('following markers are identified')
-            #i in range of no. of markers
-            for i in range(np.size(msg1.markers)): 
-                marker_id += [msg1.markers[i].id]
-                print('id:' + str(marker_id[i]) )
-            print('enter which marker id to follow (int):')
-            id_ = int(input())
-            print('following marker id:- ' + str(id_))
-            
-        
-        # if only 1 marker follow it
+    def init(self):
+        global marker
+        if marker:   
+            if np.size(marker.markers) > 0 : 
+                return self.event.eMarkerDetected
+            else:     
+                return self.event.eMarkerNotDetected
         else:
-            id_ = msg1.markers[0].id
-            print('following marker id:- ' + str(id_))
-            
+            return self.event.eMarkerNotDetected    
+                    
 
-# this function will make the robot face the marker
-def face_the_marker():
-    global y, faced_marker_counter, run_face_the_marker, run_move_robot_movebase
-    
-        #object of the class Robot movement
-    move = RobotMovement()
-    #face towards the aruco marker
-    if y > 0.05:
-        move.robot_turn_left()
-
-    elif y < -0.05:
-        move.robot_turn_right()
-
-    else:
-        move.robot_stop()
-        faced_marker_counter += 1
-
-    if faced_marker_counter % 5 == 0:
-        print('face_marker_counter exceeded')
-        faced_marker_counter = 1
-        run_face_the_marker = False
-            
-
-# this function will move the robot initially approximately 1m from the marker
-def move_robot_movebase():
-    
-    global rob_qw, rob_qz, rob_x, rob_y, x, moved_to_1m, goal_x, goal_y
-    # here the robot is already facing the marker
-    # give it the position 1 m away in the direction it is looking at
-    
-    move_dist = x - 1.5 # 1.5m away from the robot
-    
-    angle = 2*math.acos(rob_qw)
-    goal_x = math.cos(angle)*move_dist + rob_x
-    goal_y = math.sin(angle)*move_dist + rob_y
-    print('goalx=' + str(goal_x), 'goaly=' + str(goal_y))
-    move_base_client(goal_x, goal_y, rob_qz, rob_qw)
-   
-    
-
-def move_robot_1m():
-    global one_meter_counter, run_move_robot_1m, x, run_align_robot, run_face_the_marker
-    # this linear eqn. is dervied using regression by manully find the values 
-    #actual_x = 0.8122*x + 0.006213 
-    actual_x = x
-    target_x = 1
-    move = RobotMovement()
-
-    if actual_x > target_x:
-        move.robot_forward()
-        print('moving forward')
-    else:
-        move.robot_stop()
-        one_meter_counter += 1
-
-    if one_meter_counter % 5 == 0:
-        print('one_meter_counter exceeded')
-        one_meter_counter = 1
-        run_move_robot_1m = False
-        run_face_the_marker = True
-        run_align_robot = True
-        
-def align_robot():
-    global angle, x, rob_x, rob_y, rob_qw, rob_qz, align_using_movebase
-    global start_incr_robot_moving_counter,robot_moving_counter,run_align_robot
-    marker_angle = math.pi*angle/ 180
-    marker_x = 0.8122*x + 0.006213
-    move = RobotMovement()
-    print(angle)
-    if angle == 2000.0:
-        print('error finding angle')
-    elif marker_angle == 0:
-        print('already aligned')
-        run_align_robot = False
-    else:
-        cos_marker = math.cos(marker_angle)
-        sin_marker = math.sin(marker_angle)
-        ref_x = marker_x - 1.2*cos_marker
-        ref_y = 1.2*sin_marker
-        ref = [ref_x, ref_y]
-        
-        rob_angle = 2*math.acos(rob_qw)
-        
-        cos_theta = math.cos(rob_angle)
-        sin_theta = math.sin(rob_angle)
-        rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
-        target = np.dot(rot,ref) + [rob_x, rob_y]
-        target_y =target[1]
-        target_x = target[0]
-        w = math.cos(-0.5*marker_angle)
-        z = math.sin(-0.5*marker_angle)
-        print('target=' + str(target))
-        #print('\n marker_angle ='+ str(angle))
-        #print('target=' + str(target))
-        if align_using_movebase == True:
-            move_base_client(target_x, target_y, z,w)
-            align_using_movebase = False
-            run_align_robot = False
-            start_incr_robot_moving_counter = True
-                  
-
+    def update_class_values(self):
+        global marker, robot_pose
+        if marker != 0:
+            for i in range(np.size(marker.markers)):
+            # The position of id_ may shift so always verify if the pos matches with required id and 
+            # then save all data of ar_marker_pose topic in the variables
                 
-   
+                if marker.markers[i].id == self.id_:
+                    self.marker_id = marker.markers[i].id
+                    self.x = marker.markers[i].pose.pose.position.x
+                    self.y = marker.markers[i].pose.pose.position.y
+                    self.z = marker.markers[i].pose.pose.position.z
+                    self.qx = marker.markers[i].pose.pose.orientation.x             
+                    self.qy = marker.markers[i].pose.pose.orientation.y
+                    self.qz = marker.markers[i].pose.pose.orientation.z
+                    self.qw = marker.markers[i].pose.pose.orientation.w  
+            self.rob_x = robot_pose.pose.pose.position.x
+            self.rob_y = robot_pose.pose.pose.position.y
+            self.rob_z =robot_pose.pose.pose.position.z
+            self.rob_qz = robot_pose.pose.pose.orientation.z
+            self.rob_qw = robot_pose.pose.pose.orientation.w
+            
+ 
 
-def move_base_client(goal_x,goal_y,goal_qz,goal_qw):
+
+    #user will decide which marker to follow amongst all identified markers
+    def decide_marker(self):
+        global marker
+        marker_id = []
+        # if muliple markers are present then ask which marker to follow
+        if marker:
+            if np.size(marker.markers) > 1:
+                print('following markers are identified')
+                #i in range of no. of markers
+                for i in range(np.size(marker.markers)): 
+                    marker_id += [marker.markers[i].id]
+                    print('id:' + str(marker_id[i]) )
+                print('enter which marker id to follow (int):')
+                self.id_ = int(input())
+                print('following marker id:- ' + str(self.id_))
+                return self.event.eFollowingMarker
+                
+            # if only 1 marker follow it
+            elif np.size(marker.markers) == 1:
+                self.id_ = marker.markers[0].id
+                print('following marker id:- ' + str(self.id_))
+                return self.event.eFollowingMarker
+            else:
+                return self.event.eMarkerNotDetected
+        else:
+            return self.event.eMarkerNotDetected
+
+    # this function will make the robot face the marker
+    def face_towards_marker(self):
+        global marker
+
+            #object of the class Robot movement
+        if np.size(marker.markers) > 0 :
+            move = RobotMovement()
+            #face towards the aruco marker
+            if self.TimeSliceCounter % self.faced_marker_period == 0:
+                if self.face_towards_marker2:
+                    return self.event.eFacedTowardsMaker2
+                else:
+                    return self.event.eFacedTowardsMaker1
+            elif self.y > 0.05:
+                move.robot_turn_left()
+                return self.event.eMoving
+            elif self.y < -0.05:
+                move.robot_turn_right()
+                return self.event.eMoving
+
+            else:
+                move.robot_stop()
+                return self.event.eStopped
+        else:
+            return self.event.eMarkerNotDetected
+
+
+    def move_robot_to_1m(self):
+        
+        # this linear eqn. is dervied using regression by manully find the values 
+        #actual_x = 0.8122*x + 0.006213 
+        actual_x = self.x
+        target_x = 1
+        move = RobotMovement()
+
+        if self.TimeSliceCounter % self.one_meter_period == 0:
+            return self.event.eReached1m
+            
+        elif actual_x > target_x:
+            move.robot_forward()
+            return self.event.eMoving
+        else:
+            move.robot_stop()
+            return self.event.eStopped
+
+    # this function will move the robot initially approximately 1m from the marker
+    def move_robot_movebase(self):
+        # here the robot is already facing the marker
+        # give it the position 1 m away in the direction it is looking at
+        
+        move_dist = x - 1.5 # 1.5m away from the robot
+        
+        angle = 2*math.acos(self.rob_qw)
+        goal_x = math.cos(angle)*move_dist + self.rob_x
+        goal_y = math.sin(angle)*move_dist + self.rob_y
+        print('goalx=' + str(goal_x), 'goaly=' + str(goal_y))
+        self.move_base_client(goal_x, goal_y, self.rob_qz, self.rob_qw)
     
-    Goal = MoveBaseGoal()
-    Goal.target_pose.header.frame_id = 'map'
-    Goal.target_pose.pose.position.x = goal_x
-    Goal.target_pose.pose.position.y = goal_y
-    Goal.target_pose.pose.orientation.z = goal_qz
-    Goal.target_pose.pose.orientation.w = goal_qw
-    client.send_goal(Goal, feedback_cb = actioncallback)       
+        
+    def align_robot():
+        global angle, x, rob_x, rob_y, rob_qw, rob_qz, align_using_movebase
+        global start_incr_robot_moving_counter,robot_moving_counter
+        marker_angle = math.pi*angle/ 180
+        marker_x = 0.8122*x + 0.006213
+        move = RobotMovement()
+        print(angle)
+        if angle == 2000.0:
+            print('error finding angle')
+        elif marker_angle == 0:
+            print('already aligned')
+        else:
+            cos_marker = math.cos(marker_angle)
+            sin_marker = math.sin(marker_angle)
+            ref_x = marker_x - 1.2*cos_marker
+            ref_y = 1.2*sin_marker
+            ref = [ref_x, ref_y]
+            
+            rob_angle = 2*math.acos(rob_qw)
+            
+            cos_theta = math.cos(rob_angle)
+            sin_theta = math.sin(rob_angle)
+            rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
+            target = np.dot(rot,ref) + [rob_x, rob_y]
+            target_y =target[1]
+            target_x = target[0]
+            w = math.cos(-0.5*marker_angle)
+            z = math.sin(-0.5*marker_angle)
+            print('target=' + str(target))
+            #print('\n marker_angle ='+ str(angle))
+            #print('target=' + str(target))
+            if align_using_movebase == True:
+                move_base_client(target_x, target_y, z,w)
+                align_using_movebase = False
+                start_incr_robot_moving_counter = True
+                    
+                    
+    def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
+        global client
+        Goal = MoveBaseGoal()
+        Goal.target_pose.header.frame_id = 'map'
+        Goal.target_pose.pose.position.x = goal_x
+        Goal.target_pose.pose.position.y = goal_y
+        Goal.target_pose.pose.orientation.z = goal_qz
+        Goal.target_pose.pose.orientation.w = goal_qw
+        client.send_goal(Goal, feedback_cb = actioncallback)       
+        client.wait_for_server()
+        state_result = client.get_state()
+
+    class event(Enum):
+        eNone = 0
+        eMarkerNotDetected = 1
+        eMarkerDetected = 2
+        eFollowingMarker = 3
+        eStopped = 4
+        eMoving = 5
+        eTargetReached = 6
+        eFacedTowardsMaker1 = 7
+        eFacedTowardsMaker2 = 8
+        eReached1m = 9
 
 
-    
+    class state(Enum):
+        sInit = 0
+        sDecide_marker = 1
+        sRun_update_global_values = 2
+        sface_towards_marker = 3
+        sMove_robot_to_1m =4
+        sGet_angle = 5
+        sMove_robot_movebase = 6
 
 
-'''flags and counters'''
-#flags
-run_decide_marker = True
-run_face_the_marker = False 
-run_move_robot_movebase = True
-run_move_robot_1m = False
-start_incr_robot_moving_counter = False
-run_align_robot = False
-align_using_movebase = True
+    def state_machine(self):
+        while(True):
+            self.update_class_values()
+            self.TimeSliceCounter += 1
+            
+            if self.State == self.state.sInit:        
+                self.Event = self.init()
+            elif self.State == self.state.sDecide_marker:
+                self.Event = self.decide_marker()
+            elif self.State == self.state.sface_towards_marker:
+                self. Event = self.face_towards_marker()
+            elif self.State == self.state.sMove_robot_to_1m:
+                self.Event = self.move_robot_to_1m()
+            # elif State == state.sMove_robot_movebase:
+            #     State = move_robot_movebase()    
+            # else:
+            #     State = init()
 
-#counters
-faced_marker_counter = 1
-robot_moving_counter = 1
-one_meter_counter = 1
+            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            #state transitions
+            if self.State == self.state.sInit and self.Event == self.event.eMarkerNotDetected:
+                self.State = self.state.sInit
+            elif self.State == self.state.sInit and self.Event == self.event.eMarkerDetected:
+                self.State = self.state.sDecide_marker  
+                self.TimeSliceCounter = 0
+                
+            elif self.State == self.state.sDecide_marker and self.Event == self.event.eMarkerNotDetected:
+                self.State = self.state.sInit       
+            elif self.State == self.state.sDecide_marker and self.Event == self.event.eFollowingMarker:
+                self.State = self.state.sface_towards_marker      
+                self.TimeSliceCounter = 0
+            
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eMoving:
+                self.State = self.state.sface_towards_marker
+                self.TimeSliceCounter = 0
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0
+
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
+                self.State = self.state.sMove_robot_movebase
+                self.TimeSliceCounter = 0
+
+            elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0
+            elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
+                self.State = self.state.sface_towards_marker
+                self.face_towards_marker2 = True
+                self.TimeSliceCounter = 0
+            sleep(1)
+
 
 if __name__ == '__main__':
     
@@ -346,69 +427,71 @@ if __name__ == '__main__':
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('go_to_aruco')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
-    client.wait_for_server()
-    state_result = client.get_state()
 
 
-    while(True):
-        #print('state result=' + str(state_result))
-        #print('angle=' + str(angle))
-        #is there any data in messege?
-        if msg1:
+
+    
+    #print('hello')
+    align = AligningWithMarker()
+    align.state_machine()
+    #print('state result=' + str(state_result))
+    #print('angle=' + str(angle))
+    #is there any data in messege?
+    # if msg1:
+        
+    #     print(robot_moving_counter)
+    #     # are any markers detected?
+    #     if np.size(msg1.markers) > 0 :
             
-            print(robot_moving_counter)
-            # are any markers detected?
-            if np.size(msg1.markers) > 0 :
-                
-                
-                #decide which marker to follow
-                if run_decide_marker == True:
-                    decide_marker()
-                    run_decide_marker = False
-                    run_face_the_marker = True
-               
-               # rotate robot to face towards marker
-                elif run_face_the_marker == True: 
-                    face_the_marker()
-                    robot_moving_counter = 0
-                    start_incr_robot_moving_counter = False
-
-
-                elif run_move_robot_movebase == True:
-                    if x > 1.5:  
-                        print('im here')
-                        move_robot_movebase()
-                        run_move_robot_movebase =False
-                        start_incr_robot_moving_counter = True
-                    else:
-                        print('im there')
-                        run_move_robot_movebase =False
-                        run_move_robot_1m = True
-                    
-
-                #check if robot has stoped and then start turning
-                elif robot_moving_counter > 10:
-                    print('robot moving counter exceeded, turning')
-                    run_face_the_marker = True
-                    run_move_robot_1m = True
-
-                elif run_move_robot_1m == True:
-                    move_robot_1m()
-
-                # elif run_align_robot == True:
-                #     align_robot()
-                    
-                else:
-                    print('procastinating \n')             
-
-            else:
-                print('markers not detected \n')
             
-        else:
-            print('markers not detected \n')
-        if start_incr_robot_moving_counter == True:
-            robot_moving_counter += 1  
-        sleep(1)
+    #         #decide which marker to follow
+    #         if run_decide_marker == True:
+    #             decide_marker()
+    #             run_decide_marker = False
+    #             run_face_the_marker = True
+            
+    #        # rotate robot to face towards marker
+    #         elif run_face_the_marker == True: 
+    #             face_the_marker()
+    #             robot_moving_counter = 0
+    #             start_incr_robot_moving_counter = False
+
+
+    #         elif run_move_robot_movebase == True:
+    #             if x > 1.5:  
+    #                 print('im here')
+    #                 move_robot_movebase()
+    #                 run_move_robot_movebase =False
+    #                 start_incr_robot_moving_counter = True
+    #             else:
+    #                 print('im there')
+    #                 run_move_robot_movebase =False
+    #                 run_move_robot_1m = True
+                
+
+    #         #check if robot has stoped and then start turning
+    #         elif robot_moving_counter > 10:
+    #             print('robot moving counter exceeded, turning')
+    #             run_face_the_marker = True
+    #             run_move_robot_1m = True
+
+    #         elif run_move_robot_1m == True:
+    #             move_robot_1m()
+
+    #         # elif run_align_robot == True:
+    #         #     align_robot()
+                
+    #         else:
+    #             print('procastinating \n')             
+
+    #     else:
+    #         print('markers not detected \n')
+        
+    # else:
+    #     print('markers not detected \n')
+    # if start_incr_robot_moving_counter == True:
+    #     robot_moving_counter += 1  
+        
 
  
     rospy.spin()
