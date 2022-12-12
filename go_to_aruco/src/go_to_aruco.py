@@ -292,41 +292,17 @@ class AligningWithMarker():
         self.move_base_client(goal_x, goal_y, self.rob_qz, self.rob_qw)
     
         
-    def align_robot():
-        global angle, x, rob_x, rob_y, rob_qw, rob_qz, align_using_movebase
+    def align_robot_movbase(self):
+        global angle, align_using_movebase
         global start_incr_robot_moving_counter,robot_moving_counter
-        marker_angle = math.pi*angle/ 180
-        marker_x = 0.8122*x + 0.006213
         move = RobotMovement()
-        print(angle)
         if angle == 2000.0:
             print('error finding angle')
-        elif marker_angle == 0:
+        elif angle == 0:
             print('already aligned')
         else:
-            cos_marker = math.cos(marker_angle)
-            sin_marker = math.sin(marker_angle)
-            ref_x = marker_x - 1.2*cos_marker
-            ref_y = 1.2*sin_marker
-            ref = [ref_x, ref_y]
-            
-            rob_angle = 2*math.acos(rob_qw)
-            
-            cos_theta = math.cos(rob_angle)
-            sin_theta = math.sin(rob_angle)
-            rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
-            target = np.dot(rot,ref) + [rob_x, rob_y]
-            target_y =target[1]
-            target_x = target[0]
-            w = math.cos(-0.5*marker_angle)
-            z = math.sin(-0.5*marker_angle)
-            print('target=' + str(target))
-            #print('\n marker_angle ='+ str(angle))
-            #print('target=' + str(target))
-            if align_using_movebase == True:
-                move_base_client(target_x, target_y, z,w)
-                align_using_movebase = False
-                start_incr_robot_moving_counter = True
+            target_x, target_y, z, w = self.calculate_target(marker_angle)
+            self.move_base_client(target_x, target_y, z,w)
                     
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
@@ -340,6 +316,41 @@ class AligningWithMarker():
         client.send_goal(Goal, feedback_cb = actioncallback)       
         client.wait_for_server()
         state_result = client.get_state()
+
+
+    def calculate_target(self):
+        global angle
+        #marker_x = 0.8122*x + 0.006213
+        marker_angle = math.pi*angle/ 180
+        # find the angle with respect to line between robot and marker center
+        if marker_angle < 0:
+            marker_angle = 90 + marker_angle
+        if marker_angle > 0:
+            marker_angle = 90 - marker_angle
+
+        # calculate the postion of the point with respect to the robot
+        # this calculation is done considering robot is looking at the center of marker
+        cos_marker = math.cos(marker_angle)
+        sin_marker = math.sin(marker_angle)
+        target_x_wrt_robot = self.x - 1.2*cos_marker
+        target_y_wrt_robot = 1.2*sin_marker
+        target_wrt_robot = [target_x_wrt_robot, target_y_wrt_robot]
+        
+        # convert the reference frame to map using rotation and translation
+        rob_angle = 2*math.acos(self.rob_qw)
+        cos_theta = math.cos(rob_angle)
+        sin_theta = math.sin(rob_angle)
+        rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
+        target = np.dot(rot,target_wrt_robot) + [self.rob_x, self.rob_y]
+        target_x = target[0]
+        target_y =target[1]
+        w = math.cos(-0.5*marker_angle)
+        z = math.sin(-0.5*marker_angle)
+        print('target=' + str(target))
+        #print('\n marker_angle ='+ str(angle))
+        #print('target=' + str(target))        
+        return target_x, target_y, z, w
+
 
     class event(Enum):
         eNone = 0
