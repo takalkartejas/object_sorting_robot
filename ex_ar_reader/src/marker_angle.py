@@ -14,6 +14,7 @@ ey = 0
 ez = 0
 itr = 0
 itr_counter = 0
+inconsistency_counter = 0
 '''callback for /ar_pose_marker topic'''
 def callback(msg):
 
@@ -42,6 +43,7 @@ def toggle_itr():
         itr = 0
 
 def find_angle():
+    global inconsistency_counter
     #to add latest value of ex, ey, ez in a specific position
     array_pos_counter = 0
     # We are goning to use inconsistence in data for multiple purposes
@@ -104,13 +106,13 @@ def find_angle():
         # print('/n')                        
         # check if data is consistent
         inconsistency = ((average_ex - ex1) + (average_ey - ey1) + (average_ez -ez1))
-        #print('inconsistency = ', inconsistency) 
+        print('\n inconsistency = ', inconsistency) 
         #print('avg inconsistency=', avg_inconsistency)
 
         #If data is inconsitent the array will stop updating due to the update filters
         #To avoid this stale condition we reset the array to store new values
-        if abs(avg_inconsistency) > 5:
-            #print('data inconsistent, unable to find angle')
+        if abs(avg_inconsistency) > 5 or inconsistency_counter > 10:
+            print('\n data inconsistent, unable to find angle')
             eulerx = []
             eulery = []
             eulerz = []
@@ -151,16 +153,17 @@ def find_angle():
                 else:
                     #error
                     angle = 2000
-            #print('angle='+ str(angle))
+            print('angle='+ str(angle))
 
-            # if unable to get good angle toggle itr
-            if angle == 2000:
-                toggle_itr()
+            # # if unable to get good angle toggle itr
+            # if angle == 2000:
+            #     toggle_itr()
 
             angle1.data = angle
             pub.publish(angle1)
             break
-        
+        else:
+            inconsistency_counter +=1
 
         
 
