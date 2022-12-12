@@ -15,12 +15,13 @@ client.wait_for_server()
 
 # use MoveBaseGoal instead of MoveBaseActionGoal
 Goal = MoveBaseGoal()
-gazebo_x = -2.3
+gazebo_x = -3
 gazebo_y = 5
 
 x = gazebo_x +3
 y = gazebo_y -5
-angle = 0
+angle = 30
+angle = angle*math.pi/180 
 w = math.cos(0.5*angle)
 z = math.sin(0.5*angle)
 Goal.target_pose.header.frame_id = 'map'
