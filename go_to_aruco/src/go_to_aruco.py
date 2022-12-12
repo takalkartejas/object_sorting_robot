@@ -291,18 +291,22 @@ class AligningWithMarker():
         print('goalx=' + str(goal_x), 'goaly=' + str(goal_y))
         self.move_base_client(goal_x, goal_y, self.rob_qz, self.rob_qw)
     
-        
-    def align_robot_movbase(self):
-        global angle, align_using_movebase
-        global start_incr_robot_moving_counter,robot_moving_counter
+    def check_alignment(self):
+        global angle, robot_moving_counter
         move = RobotMovement()
         if angle == 2000.0:
-            print('error finding angle')
+            return self.event.eAngleNotFound
         elif angle == 0:
-            print('already aligned')
+            return self.event.eTargetReached
+        elif self.x > 1.5:
+            return self.event.eMoveUsingMoveBase
         else:
-            target_x, target_y, z, w = self.calculate_target(marker_angle)
-            self.move_base_client(target_x, target_y, z,w)
+            return self.event.eMoveUsingCMDvel
+
+    def align_robot_movbase(self):
+        global robot_moving_counter
+        target_x, target_y, z, w = self.calculate_target()
+        self.move_base_client(target_x, target_y, z,w)
                     
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
@@ -363,7 +367,9 @@ class AligningWithMarker():
         eFacedTowardsMaker1 = 7
         eFacedTowardsMaker2 = 8
         eReached1m = 9
-
+        eAngleNotFound = 10
+        eMoveUsingMoveBase = 11
+        eMoveUsingCMDvel = 12
 
     class state(Enum):
         sInit = 0
@@ -373,7 +379,8 @@ class AligningWithMarker():
         sMove_robot_to_1m =4
         sGet_angle = 5
         sMove_robot_movebase = 6
-
+        sAlign_robot_movebase = 7
+        sCheck_alignment = 8
 
     def state_machine(self):
         while(True):
@@ -388,8 +395,10 @@ class AligningWithMarker():
                 self. Event = self.face_towards_marker()
             elif self.State == self.state.sMove_robot_to_1m:
                 self.Event = self.move_robot_to_1m()
-            # elif State == state.sMove_robot_movebase:
-            #     State = move_robot_movebase()    
+            elif self.State == self.state.sCheck_alignment:
+                self.Event = self.check_alignment()
+            elif self.State == self.state.sAlign_robot_movebase:
+                self.Event = self.align_robot_movbase()    
             # else:
             #     State = init()
 
