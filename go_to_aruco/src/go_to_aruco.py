@@ -355,6 +355,9 @@ class AligningWithMarker():
         #print('target=' + str(target))        
         return target_x, target_y, z, w
 
+    def robot_reached(self):
+        return self.event.eTargetReached
+
 
     class event(Enum):
         eNone = 0
@@ -381,6 +384,7 @@ class AligningWithMarker():
         sMove_robot_movebase = 6
         sAlign_robot_movebase = 7
         sCheck_alignment = 8
+        sRobot_reached = 9
 
     def state_machine(self):
         while(True):
@@ -398,7 +402,9 @@ class AligningWithMarker():
             elif self.State == self.state.sCheck_alignment:
                 self.Event = self.check_alignment()
             elif self.State == self.state.sAlign_robot_movebase:
-                self.Event = self.align_robot_movbase()    
+                self.Event = self.align_robot_movbase()   
+            elif self.State == self.state.sRobot_reached:
+                self.Event = self.robot_reached()   
             # else:
             #     State = init()
 
@@ -420,11 +426,14 @@ class AligningWithMarker():
                 self.State = self.state.sface_towards_marker
                 self.TimeSliceCounter = 0
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
-                self.State = self.state.sMove_robot_to_1m
+                self.State = self.state.sCheck_alignment
                 self.TimeSliceCounter = 0
 
+            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0            
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
-                self.State = self.state.sMove_robot_movebase
+                self.State = self.state.sRobot_reached
                 self.TimeSliceCounter = 0
 
             elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
