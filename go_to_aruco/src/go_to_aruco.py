@@ -428,70 +428,7 @@ if __name__ == '__main__':
     rospy.init_node('go_to_aruco')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
 
-
-
-    
-    #print('hello')
     align = AligningWithMarker()
     align.state_machine()
-    #print('state result=' + str(state_result))
-    #print('angle=' + str(angle))
-    #is there any data in messege?
-    # if msg1:
-        
-    #     print(robot_moving_counter)
-    #     # are any markers detected?
-    #     if np.size(msg1.markers) > 0 :
-            
-            
-    #         #decide which marker to follow
-    #         if run_decide_marker == True:
-    #             decide_marker()
-    #             run_decide_marker = False
-    #             run_face_the_marker = True
-            
-    #        # rotate robot to face towards marker
-    #         elif run_face_the_marker == True: 
-    #             face_the_marker()
-    #             robot_moving_counter = 0
-    #             start_incr_robot_moving_counter = False
-
-
-    #         elif run_move_robot_movebase == True:
-    #             if x > 1.5:  
-    #                 print('im here')
-    #                 move_robot_movebase()
-    #                 run_move_robot_movebase =False
-    #                 start_incr_robot_moving_counter = True
-    #             else:
-    #                 print('im there')
-    #                 run_move_robot_movebase =False
-    #                 run_move_robot_1m = True
-                
-
-    #         #check if robot has stoped and then start turning
-    #         elif robot_moving_counter > 10:
-    #             print('robot moving counter exceeded, turning')
-    #             run_face_the_marker = True
-    #             run_move_robot_1m = True
-
-    #         elif run_move_robot_1m == True:
-    #             move_robot_1m()
-
-    #         # elif run_align_robot == True:
-    #         #     align_robot()
-                
-    #         else:
-    #             print('procastinating \n')             
-
-    #     else:
-    #         print('markers not detected \n')
-        
-    # else:
-    #     print('markers not detected \n')
-    # if start_incr_robot_moving_counter == True:
-    #     robot_moving_counter += 1  
-        
-
- 
+    
     rospy.spin()
