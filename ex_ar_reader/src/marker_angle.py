@@ -106,7 +106,7 @@ def find_angle():
         # print('/n')                        
         # check if data is consistent
         inconsistency = ((average_ex - ex1) + (average_ey - ey1) + (average_ez -ez1))
-        print('\n inconsistency = ', inconsistency) 
+        #print('\n inconsistency = ', inconsistency) 
         #print('avg inconsistency=', avg_inconsistency)
 
         #If data is inconsitent the array will stop updating due to the update filters
@@ -117,6 +117,7 @@ def find_angle():
             eulery = []
             eulerz = []
             tot_inconsistency = []
+            inconsistency_counter = 0
            
         if np.size(tot_inconsistency) ==10 and avg_inconsistency < 1:
             #print('data is consistent, calculating angle')
