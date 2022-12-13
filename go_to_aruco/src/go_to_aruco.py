@@ -166,6 +166,7 @@ class AligningWithMarker():
         #marker
         self.marker_id = 0
 
+        self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
         class pose():
             x = 0
             y = 0
@@ -238,13 +239,39 @@ class AligningWithMarker():
                     self.marker_base.qy = obj_pose.pose.orientation.y
                     self.marker_base.qz = obj_pose.pose.orientation.z
                     self.marker_base.qw = obj_pose.pose.orientation.w
-
-            self.robot_map.x = robot_pose.pose.pose.position.x
-            self.robot_map.y = robot_pose.pose.pose.position.y
-            self.robot_map.z =robot_pose.pose.pose.position.z
-            self.robot_map.qz = robot_pose.pose.pose.orientation.z
-            self.robot_map.qw = robot_pose.pose.pose.orientation.w
             
+            self.robot_robot.pose.position.x = 0
+            self.robot_robot.pose.position.y = 0
+            self.robot_robot.pose.position.z = 0
+            self.robot_robot.pose.orientation.x = 0
+            self.robot_robot.pose.orientation.y = 0
+            self.robot_robot.pose.orientation.z = 0 
+            self.robot_robot.pose.orientation.w = 1           
+
+            listener = tf.TransformListener()
+            try:
+                listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+                (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+            except Exception as e:
+                rospy.logerr('#'*20+"\n\n"+str(e))
+            t = TransformStamped()
+            t.transform.translation.x = trans[0]
+            t.transform.translation.y = trans[1]
+            t.transform.translation.z = trans[2]
+            t.transform.rotation.x = rot[0]
+            t.transform.rotation.y = rot[1]
+            t.transform.rotation.z = rot[2]
+            t.transform.rotation.w = rot[3]
+            intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+            intermidiate_robot.header.frame_id = 'map' 
+
+            self.robot_map.x = intermidiate_robot.pose.position.x
+            self.robot_map.y = intermidiate_robot.pose.position.y
+            self.robot_map.z =intermidiate_robot.pose.position.z
+            self.robot_map.qz = intermidiate_robot.pose.orientation.z
+            self.robot_map.qw = intermidiate_robot.pose.orientation.w
+            print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
+
     #user will decide which marker to follow amongst all identified markers
     def decide_marker(self):
         global marker
