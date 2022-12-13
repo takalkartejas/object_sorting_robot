@@ -166,6 +166,9 @@ class AligningWithMarker():
         #marker
         self.marker_id = 0
 
+        #To know what state has called face_towards_marker
+        self.face_towards_marker_no = 0
+
         self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
         class pose():
             x = 0
@@ -308,10 +311,14 @@ class AligningWithMarker():
             move = RobotMovement()
             #face towards the aruco marker
             if self.TimeSliceCounter % self.faced_marker_period == 0:
-                if self.face_towards_marker2:
-                    return self.event.eFacedTowardsMaker2
-                else:
+                if self.face_towards_marker_no == 1:
                     return self.event.eFacedTowardsMaker1
+                if self.face_towards_marker_no == 2:
+                    return self.event.eFacedTowardsMaker2
+                if self.face_towards_marker_no == 3:
+                    return self.event.eFacedTowardsMaker3                    
+                else:
+                    return self.event.eFacedTowardsMaker4
             elif self.marker_base.y > 0.05:
                 move.robot_turn_left()
                 return self.event.eMoving
@@ -350,12 +357,10 @@ class AligningWithMarker():
         move = RobotMovement()
         if angle == 2000.0:
             return self.event.eAngleNotFound
-        # elif angle == 0:
-        #     return self.event.eTargetReached
+
         else:
             return self.event.eAlignUsingMoveBase
-        # else:
-        #     return self.event.eAlignUsingCMDvel
+ 
 
 
     def align_robot_movbase(self):
@@ -427,6 +432,8 @@ class AligningWithMarker():
     def robot_reached(self):
         return self.event.eTargetReached
 
+    def align_robot_CMDvel(self):
+
 
     class event(Enum):
         eNone = 0
@@ -438,10 +445,12 @@ class AligningWithMarker():
         eTargetReached = 6
         eFacedTowardsMaker1 = 7
         eFacedTowardsMaker2 = 8
-        eReached1m = 9
-        eAngleNotFound = 10
+        eFacedTowardsMaker3 = 9
+        eFacedTowardsMaker4 = 10
         eAlignUsingMoveBase = 11
         eAlignUsingCMDvel = 12
+        eReached1m = 13
+        eAngleNotFound = 14
 
     class state(Enum):
         sInit = 0
@@ -454,7 +463,7 @@ class AligningWithMarker():
         sAlign_robot_movebase = 7
         sCheck_alignment = 8
         sRobot_reached = 9
-
+        sAlign_robot_CMDvel = 10
     def state_machine(self):
         while(True):
             self.update_class_values()
@@ -482,7 +491,8 @@ class AligningWithMarker():
             if self.State == self.state.sInit and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit
             elif self.State == self.state.sInit and self.Event == self.event.eMarkerDetected:
-                self.State = self.state.sDecide_marker  
+                self.State = self.state.sface_towards_marker 
+                self.face_towards_marker_no = 1 
                 self.TimeSliceCounter = 0
                 
 
@@ -493,16 +503,15 @@ class AligningWithMarker():
                 self.TimeSliceCounter = 0
             
 
-            # elif self.State == self.state.sface_towards_marker and self.Event == self.event.eMoving:
-            #     self.State = self.state.sface_towards_marker
-            #     self.TimeSliceCounter = 0
-            # elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
-            #     self.State = self.state.sCheck_alignment
-            #     self.TimeSliceCounter = 0
-            # elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
-            #     self.State = self.state.sRobot_reached
-            #     self.face_towards_marker2 = False
-            #     self.TimeSliceCounter = 0
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eMoving:
+                self.State = self.state.sface_towards_marker
+                self.TimeSliceCounter = 0
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
+                self.State = self.state.sCheck_alignment
+                self.TimeSliceCounter = 0
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
+                self.State = self.state.sAlign_robot_CMDvel
+                self.TimeSliceCounter = 0
 
 
             elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
@@ -520,6 +529,7 @@ class AligningWithMarker():
                 self.State = self.state.sAlign_robot_movebase
             elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
                 self.State = self.state.sface_towards_marker
+                self.face_towards_marker_no = 2
                 self.TimeSliceCounter = 0            
 
 
@@ -529,7 +539,6 @@ class AligningWithMarker():
             #     self.TimeSliceCounter = 0
             # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
             #     self.State = self.state.sface_towards_marker
-            #     self.face_towards_marker2 = True
             #     self.TimeSliceCounter = 0
             sleep(0.2)
 
