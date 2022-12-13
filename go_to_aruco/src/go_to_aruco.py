@@ -399,7 +399,7 @@ class AligningWithMarker():
         cos_theta = math.cos(marker_angle)
         sin_theta = math.sin(marker_angle)
         rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
-        target = np.dot(rot,target_wrt_marker) + [self.robot_map.x, self.robot_map.y]
+        target = np.dot(rot,target_wrt_marker) + [self.marker_map.x, self.marker_map.y]
         target_x = target[0]
         target_y =target[1]
         w = math.cos(-0.5*marker_angle)

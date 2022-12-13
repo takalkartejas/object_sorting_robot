@@ -18,17 +18,17 @@ Goal = MoveBaseGoal()
 gazebo_x = -3
 gazebo_y = 5
 
-x= -0.94
-y= 0.223
+# x= -0.94
+# y= 0.223
 
-# x = gazebo_x +3
-# y = gazebo_y -5
-angle = 10
+x = gazebo_x +3
+y = gazebo_y -5
+angle = 30
 angle = angle*math.pi/180 
-w = 1
-z = 0.1
-# w = math.cos(0.5*angle)
-# z = math.sin(0.5*angle)
+# w = 1
+# z = 0
+w = math.cos(0.5*angle)
+z = math.sin(0.5*angle)
 Goal.target_pose.header.frame_id = 'map'
 Goal.target_pose.pose.position.x = x
 Goal.target_pose.pose.position.y = y
