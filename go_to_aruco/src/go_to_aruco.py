@@ -11,6 +11,11 @@ import actionlib
 import math
 from std_msgs.msg import Float32
 from enum import Enum
+import tf
+import tf2_ros
+from tf2_ros import TransformStamped
+import tf2_geometry_msgs
+
 
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
@@ -129,7 +134,6 @@ def amcl_pose_callback(Pose):
     robot_pose = Pose
     align = AligningWithMarker()
     
-
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
     global marker 
@@ -137,7 +141,6 @@ def ar_pose_marker_callback(msg):
     marker = msg
     
     
-
 
 
 class AligningWithMarker():
@@ -162,14 +165,22 @@ class AligningWithMarker():
         self.Event = self.event.eNone
         #marker
         self.marker_id = 0
-        self.x = 0
-        self.y = 0
-        self.z = 0
-        self.qx = 0           
-        self.qy = 0
-        self.qz = 0
-        self.qw = 0 
 
+        class pose():
+            x = 0
+            y = 0
+            z = 0
+            qx = 0
+            qy = 0
+            qz = 0
+            qw = 0
+        
+        # a_b = position of a wrt b
+        self.marker_map = pose()
+        self.marker_base = pose()
+        self.robot_map = pose()
+        self.robot_marker = pose()
+            
 
     def init(self):
         global marker
@@ -191,18 +202,48 @@ class AligningWithMarker():
                 
                 if marker.markers[i].id == self.id_:
                     self.marker_id = marker.markers[i].id
-                    self.x = marker.markers[i].pose.pose.position.x
-                    self.y = marker.markers[i].pose.pose.position.y
-                    self.z = marker.markers[i].pose.pose.position.z
-                    self.qx = marker.markers[i].pose.pose.orientation.x             
-                    self.qy = marker.markers[i].pose.pose.orientation.y
-                    self.qz = marker.markers[i].pose.pose.orientation.z
-                    self.qw = marker.markers[i].pose.pose.orientation.w  
-            self.rob_x = robot_pose.pose.pose.position.x
-            self.rob_y = robot_pose.pose.pose.position.y
-            self.rob_z =robot_pose.pose.pose.position.z
-            self.rob_qz = robot_pose.pose.pose.orientation.z
-            self.rob_qw = robot_pose.pose.pose.orientation.w
+                    self.marker_map.x = marker.markers[i].pose.pose.position.x
+                    self.marker_map.y = marker.markers[i].pose.pose.position.y
+                    self.marker_map.z = marker.markers[i].pose.pose.position.z
+                    self.marker_map.qx = marker.markers[i].pose.pose.orientation.x             
+                    self.marker_map.qy = marker.markers[i].pose.pose.orientation.y
+                    self.marker_map.qz = marker.markers[i].pose.pose.orientation.z
+                    self.marker_map.qw = marker.markers[i].pose.pose.orientation.w  
+            
+                    obj_pose = marker.markers[i].pose
+
+                    # The following lines transform the pose to base footprint frame.
+                    listener = tf.TransformListener()
+                    try:
+                        listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+                        (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+                    except Exception as e:
+                        rospy.logerr('#'*20+"\n\n"+str(e))
+                    t = TransformStamped()
+                    t.transform.translation.x = trans[0]
+                    t.transform.translation.y = trans[1]
+                    t.transform.translation.z = trans[2]
+                    t.transform.rotation.x = rot[0]
+                    t.transform.rotation.y = rot[1]
+                    t.transform.rotation.z = rot[2]
+                    t.transform.rotation.w = rot[3]
+                    obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
+                    obj_pose.header.frame_id = 'base_footprint'
+                    print('\n obj_pose= ' + str(obj_pose))
+
+                    self.marker_base.x = obj_pose.pose.position.x
+                    self.marker_base.y = obj_pose.pose.position.y
+                    self.marker_base.z = obj_pose.pose.position.z
+                    self.marker_base.qx = obj_pose.pose.orientation.x           
+                    self.marker_base.qy = obj_pose.pose.orientation.y
+                    self.marker_base.qz = obj_pose.pose.orientation.z
+                    self.marker_base.qw = obj_pose.pose.orientation.w
+
+            self.robot_map.x = robot_pose.pose.pose.position.x
+            self.robot_map.y = robot_pose.pose.pose.position.y
+            self.robot_map.z =robot_pose.pose.pose.position.z
+            self.robot_map.qz = robot_pose.pose.pose.orientation.z
+            self.robot_map.qw = robot_pose.pose.pose.orientation.w
             
     #user will decide which marker to follow amongst all identified markers
     def decide_marker(self):
@@ -244,10 +285,10 @@ class AligningWithMarker():
                     return self.event.eFacedTowardsMaker2
                 else:
                     return self.event.eFacedTowardsMaker1
-            elif self.y > 0.05:
+            elif self.marker_base.y > 0.05:
                 move.robot_turn_left()
                 return self.event.eMoving
-            elif self.y < -0.05:
+            elif self.marker_base.y < -0.05:
                 move.robot_turn_right()
                 return self.event.eMoving
 
@@ -262,7 +303,7 @@ class AligningWithMarker():
         
         # this linear eqn. is dervied using regression by manully find the values 
         #actual_x = 0.8122*x + 0.006213 
-        actual_x = self.x
+        actual_x = self.marker_base.x
         target_x = 1
         move = RobotMovement()
 
@@ -281,13 +322,13 @@ class AligningWithMarker():
         # here the robot is already facing the marker
         # give it the position 1 m away in the direction it is looking at
         
-        move_dist = x - 1.5 # 1.5m away from the robot
+        move_dist = self.marker_base.x - 1.5 # 1.5m away from the robot
         
-        angle = 2*math.acos(self.rob_qw)
-        goal_x = math.cos(angle)*move_dist + self.rob_x
-        goal_y = math.sin(angle)*move_dist + self.rob_y
+        angle = 2*math.acos(self.robot_map.qw)
+        goal_x = math.cos(angle)*move_dist + self.robot_map.x
+        goal_y = math.sin(angle)*move_dist + self.robot_map.y
         print('goalx=' + str(goal_x), 'goaly=' + str(goal_y))
-        self.move_base_client(goal_x, goal_y, self.rob_qz, self.rob_qw)
+        self.move_base_client(goal_x, goal_y, self.robot_map.qz, self.robot_map.qw)
     
 
     def check_alignment(self):
@@ -297,7 +338,7 @@ class AligningWithMarker():
             return self.event.eAngleNotFound
         elif angle == 0:
             return self.event.eTargetReached
-        elif self.x > 1.5:
+        elif self.marker_base.x > 1.5:
             return self.event.eAlignUsingMoveBase
         else:
             return self.event.eAlignUsingCMDvel
@@ -321,7 +362,6 @@ class AligningWithMarker():
         else:
             return self.event.eTargetReached
         
-
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
         global client
@@ -350,16 +390,16 @@ class AligningWithMarker():
         # this calculation is done considering robot is looking at the center of marker
         cos_marker = math.cos(marker_angle)
         sin_marker = math.sin(marker_angle)
-        target_x_wrt_robot = self.x - 1.2*cos_marker
+        target_x_wrt_robot = self.marker_base.x - 1.2*cos_marker
         target_y_wrt_robot = 1.2*sin_marker
         target_wrt_robot = [target_x_wrt_robot, target_y_wrt_robot]
         
         # convert the reference frame to map using rotation and translation
-        rob_angle = 2*math.acos(self.rob_qw)
+        rob_angle = 2*math.acos(self.robot_map.qw)
         cos_theta = math.cos(rob_angle)
         sin_theta = math.sin(rob_angle)
         rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
-        target = np.dot(rot,target_wrt_robot) + [self.rob_x, self.rob_y]
+        target = np.dot(rot,target_wrt_robot) + [self.robot_map.x, self.robot_map.y]
         target_x = target[0]
         target_y =target[1]
         w = math.cos(-0.5*marker_angle)
@@ -477,7 +517,7 @@ class AligningWithMarker():
                 self.State = self.state.sface_towards_marker
                 self.face_towards_marker2 = True
                 self.TimeSliceCounter = 0
-            sleep(1)
+            sleep(0.2)
 
 
 if __name__ == '__main__':
