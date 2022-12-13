@@ -475,48 +475,48 @@ class AligningWithMarker():
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit       
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eFollowingMarker:
-                self.State = self.state.sface_towards_marker      
+                self.State = self.state.sAlign_robot_movebase      
                 self.TimeSliceCounter = 0
             
 
-            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eMoving:
-                self.State = self.state.sface_towards_marker
-                self.TimeSliceCounter = 0
-            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
-                self.State = self.state.sCheck_alignment
-                self.TimeSliceCounter = 0
-            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
-                self.State = self.state.sRobot_reached
-                self.face_towards_marker2 = False
-                self.TimeSliceCounter = 0
+            # elif self.State == self.state.sface_towards_marker and self.Event == self.event.eMoving:
+            #     self.State = self.state.sface_towards_marker
+            #     self.TimeSliceCounter = 0
+            # elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
+            #     self.State = self.state.sCheck_alignment
+            #     self.TimeSliceCounter = 0
+            # elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
+            #     self.State = self.state.sRobot_reached
+            #     self.face_towards_marker2 = False
+            #     self.TimeSliceCounter = 0
 
 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
-                self.State = self.state.sMove_robot_to_1m
-                self.TimeSliceCounter = 0 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAlignUsingMoveBase:
-                self.State = self.state.sAlign_robot_movebase
-                self.TimeSliceCounter = 0 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAngleNotFound:
-                self.State = self.state.sCheck_alignment
-                self.TimeSliceCounter = 0 
+            # elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
+            #     self.State = self.state.sMove_robot_to_1m
+            #     self.TimeSliceCounter = 0 
+            # elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAlignUsingMoveBase:
+            #     self.State = self.state.sAlign_robot_movebase
+            #     self.TimeSliceCounter = 0 
+            # elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAngleNotFound:
+            #     self.State = self.state.sCheck_alignment
+            #     self.TimeSliceCounter = 0 
 
 
-            elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eMoving:
-                self.State = self.state.sAlign_robot_movebase
-            elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
-                self.State = self.state.sface_towards_marker
-                self.TimeSliceCounter = 0            
+            # elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eMoving:
+            #     self.State = self.state.sAlign_robot_movebase
+            # elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
+            #     self.State = self.state.sface_towards_marker
+            #     self.TimeSliceCounter = 0            
 
 
 
-            elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
-                self.State = self.state.sMove_robot_to_1m
-                self.TimeSliceCounter = 0
-            elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
-                self.State = self.state.sface_towards_marker
-                self.face_towards_marker2 = True
-                self.TimeSliceCounter = 0
+            # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
+            #     self.State = self.state.sMove_robot_to_1m
+            #     self.TimeSliceCounter = 0
+            # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
+            #     self.State = self.state.sface_towards_marker
+            #     self.face_towards_marker2 = True
+            #     self.TimeSliceCounter = 0
             sleep(0.2)
 
 
