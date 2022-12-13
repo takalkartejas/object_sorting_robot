@@ -344,19 +344,6 @@ class AligningWithMarker():
             move.robot_stop()
             return self.event.eStopped
 
-    # this function will move the robot initially approximately 1m from the marker
-    def move_robot_movebase(self):
-        # here the robot is already facing the marker
-        # give it the position 1 m away in the direction it is looking at
-        
-        move_dist = self.marker_base.x - 1.5 # 1.5m away from the robot
-        
-        angle = 2*math.acos(self.robot_map.qw)
-        goal_x = math.cos(angle)*move_dist + self.robot_map.x
-        goal_y = math.sin(angle)*move_dist + self.robot_map.y
-        print('goalx=' + str(goal_x), 'goaly=' + str(goal_y))
-        self.move_base_client(goal_x, goal_y, self.robot_map.qz, self.robot_map.qw)
-    
 
     def check_alignment(self):
         global angle
