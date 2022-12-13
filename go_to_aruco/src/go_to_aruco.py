@@ -229,7 +229,7 @@ class AligningWithMarker():
                     t.transform.rotation.w = rot[3]
                     obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
                     obj_pose.header.frame_id = 'base_footprint'
-                    print('\n obj_pose= ' + str(obj_pose))
+                    #print('\n obj_pose= ' + str(obj_pose))
 
                     self.marker_base.x = obj_pose.pose.position.x
                     self.marker_base.y = obj_pose.pose.position.y
@@ -336,12 +336,12 @@ class AligningWithMarker():
         move = RobotMovement()
         if angle == 2000.0:
             return self.event.eAngleNotFound
-        elif angle == 0:
-            return self.event.eTargetReached
-        elif self.marker_base.x > 1.5:
-            return self.event.eAlignUsingMoveBase
+        # elif angle == 0:
+        #     return self.event.eTargetReached
         else:
-            return self.event.eAlignUsingCMDvel
+            return self.event.eAlignUsingMoveBase
+        # else:
+        #     return self.event.eAlignUsingCMDvel
 
 
     def align_robot_movbase(self):
@@ -385,21 +385,21 @@ class AligningWithMarker():
             marker_angle = 90 + marker_angle
         if marker_angle > 0:
             marker_angle = 90 - marker_angle
-
+        target_x_wrt_marker = -1.5
+        target_y_wrt_marker = 0
         # calculate the postion of the point with respect to the robot
         # this calculation is done considering robot is looking at the center of marker
+
         cos_marker = math.cos(marker_angle)
         sin_marker = math.sin(marker_angle)
-        target_x_wrt_robot = self.marker_base.x - 1.2*cos_marker
-        target_y_wrt_robot = 1.2*sin_marker
-        target_wrt_robot = [target_x_wrt_robot, target_y_wrt_robot]
+        
+        target_wrt_marker = [target_x_wrt_marker, target_y_wrt_marker]
         
         # convert the reference frame to map using rotation and translation
-        rob_angle = 2*math.acos(self.robot_map.qw)
-        cos_theta = math.cos(rob_angle)
-        sin_theta = math.sin(rob_angle)
+        cos_theta = math.cos(marker_angle)
+        sin_theta = math.sin(marker_angle)
         rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
-        target = np.dot(rot,target_wrt_robot) + [self.robot_map.x, self.robot_map.y]
+        target = np.dot(rot,target_wrt_marker) + [self.robot_map.x, self.robot_map.y]
         target_x = target[0]
         target_y =target[1]
         w = math.cos(-0.5*marker_angle)
@@ -475,7 +475,7 @@ class AligningWithMarker():
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit       
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eFollowingMarker:
-                self.State = self.state.sAlign_robot_movebase      
+                self.State = self.state.sCheck_alignment     
                 self.TimeSliceCounter = 0
             
 
@@ -491,22 +491,22 @@ class AligningWithMarker():
             #     self.TimeSliceCounter = 0
 
 
-            # elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
-            #     self.State = self.state.sMove_robot_to_1m
-            #     self.TimeSliceCounter = 0 
-            # elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAlignUsingMoveBase:
-            #     self.State = self.state.sAlign_robot_movebase
-            #     self.TimeSliceCounter = 0 
-            # elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAngleNotFound:
-            #     self.State = self.state.sCheck_alignment
-            #     self.TimeSliceCounter = 0 
+            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0 
+            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAlignUsingMoveBase:
+                self.State = self.state.sAlign_robot_movebase
+                self.TimeSliceCounter = 0 
+            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAngleNotFound:
+                self.State = self.state.sCheck_alignment
+                self.TimeSliceCounter = 0 
 
 
-            # elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eMoving:
-            #     self.State = self.state.sAlign_robot_movebase
-            # elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
-            #     self.State = self.state.sface_towards_marker
-            #     self.TimeSliceCounter = 0            
+            elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eMoving:
+                self.State = self.state.sAlign_robot_movebase
+            elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
+                self.State = self.state.sface_towards_marker
+                self.TimeSliceCounter = 0            
 
 
 
