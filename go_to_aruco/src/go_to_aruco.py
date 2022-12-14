@@ -273,7 +273,7 @@ class AligningWithMarker():
             self.robot_map.z =intermidiate_robot.pose.position.z
             self.robot_map.qz = intermidiate_robot.pose.orientation.z
             self.robot_map.qw = intermidiate_robot.pose.orientation.w
-            print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
+            # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
 
     #user will decide which marker to follow amongst all identified markers
     def decide_marker(self):
@@ -398,16 +398,18 @@ class AligningWithMarker():
     def calculate_target(self):
         global angle
         #marker_x = 0.8122*x + 0.006213
-        marker_angle = math.pi*angle/ 180
-        # find the angle with respect to line between robot and marker center
+       
+        # find the angle with respect to x axis of map and marker center
         if marker_angle < 0:
             marker_angle = 90 + marker_angle
         if marker_angle > 0:
             marker_angle = 90 - marker_angle
+
+        marker_angle = math.pi*angle/ 180
         target_x_wrt_marker = -1.5
         target_y_wrt_marker = 0
-        # calculate the postion of the point with respect to the robot
-        # this calculation is done considering robot is looking at the center of marker
+       
+        
 
         cos_marker = math.cos(marker_angle)
         sin_marker = math.sin(marker_angle)
@@ -428,12 +430,45 @@ class AligningWithMarker():
         #print('target=' + str(target))        
         return target_x, target_y, z, w
 
+    def calculate_robot_wrt_marker(self):
+        global angle
+        #marker_x = 0.8122*x + 0.006213
+        # find the angle with respect to line between robot and marker center
+        if marker_angle < 0:
+            marker_angle = 90 + marker_angle
+        if marker_angle > 0:
+            marker_angle = 90 - marker_angle
+
+        marker_angle = math.pi*angle/ 180
+        
+        cos_marker = math.cos(marker_angle)
+        sin_marker = math.sin(marker_angle)
+        
+        robot_wrt_map = [self.robot_map.x, self.robot_map.y]
+        
+        # convert the reference frame to map using rotation and translation
+        cos_theta = math.cos(marker_angle)
+        sin_theta = math.sin(marker_angle)
+        rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
+        rot_inv = np.linalg.inv(rot)
+
+        robot_wrt_marker = np.dot(rot_inv,robot_wrt_map) - [self.marker_map.x, self.marker_map.y]
+        self.robot_marker.x = robot_wrt_marker[0]
+        self.robot_marker.y = robot_wrt_marker[1]
+        
+        self.robot_map_angle = 2*math.acos(self.robot_map.qw) 
+        self.robot_marker_angle = self.robot_map_angle - marker_angle
+        print('x=' + str(self.robot_marker.x) + 'y=' + str(self.robot_marker.y) + 'x=' + str(self.robot_marker_angle))
+       
 
     def robot_reached(self):
         return self.event.eTargetReached
 
     def align_robot_CMDvel(self):
+        self.calculate_robot_wrt_marker()
+        return self.event.eMoving
 
+        
 
     class event(Enum):
         eNone = 0
@@ -532,7 +567,8 @@ class AligningWithMarker():
                 self.face_towards_marker_no = 2
                 self.TimeSliceCounter = 0            
 
-
+            elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eMoving:
+                self.State = self.state.sAlign_robot_CMDvel
 
             # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
             #     self.State = self.state.sMove_robot_to_1m
