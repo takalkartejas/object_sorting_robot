@@ -23,7 +23,7 @@ gazebo_y = 5
 
 x = gazebo_x +3
 y = gazebo_y -5
-angle = 220
+angle = 240
 angle = angle*math.pi/180 
 # w = 1
 # z = 0

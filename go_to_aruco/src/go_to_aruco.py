@@ -132,12 +132,12 @@ def actioncallback(values):
 def amcl_pose_callback(Pose):
     global robot_pose
     robot_pose = Pose
-    align = AligningWithMarker()
     
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
     global marker 
-    align = AligningWithMarker()
+    global align
+    align.update_marker_map_values()
     marker = msg
     
     
@@ -168,7 +168,7 @@ class AligningWithMarker():
 
         #To know what state has called face_towards_marker
         self.face_towards_marker_no = 0
-
+        self.obj_pose = 0
         self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
         class pose():
             x = 0
@@ -199,7 +199,9 @@ class AligningWithMarker():
 
     def update_marker_map_values(self):
         global marker, robot_pose
+        
         if marker != 0:
+            
             for i in range(np.size(marker.markers)):
             # The position of id_ may shift so always verify if the pos matches with required id and 
             # then save all data of ar_marker_pose topic in the variables
@@ -214,11 +216,14 @@ class AligningWithMarker():
                     self.marker_map.qz = marker.markers[i].pose.pose.orientation.z
                     self.marker_map.qw = marker.markers[i].pose.pose.orientation.w  
                     self.obj_pose = marker.markers[i].pose # this variable is passed to update_marker_base_values
-            
+                    # print('ob-Pose= ' + str(self.obj_pose))
          
+
     def update_marker_base_values(self):
         self.update_marker_map_values()
-
+        if self.obj_pose == 0:
+            self.update_marker_base_values()
+            print('unable to get obj_pose')
         # The following lines transform the pose to base footprint frame.
         listener = tf.TransformListener()
         try:
@@ -311,12 +316,15 @@ class AligningWithMarker():
     # this function will make the robot face the marker
     def face_towards_marker(self):
         global marker
+        # we need base value of y
+        self.update_marker_base_values()    
             
-            #object of the class Robot movement
         if np.size(marker.markers) == 0 :
             print('marker_not_deteceted')
+        #object of the class Robot movement
         move = RobotMovement()
-        #face towards the aruco marker
+
+        
 
         if self.TimeSliceCounter % self.faced_marker_period == 0:
             # this conditions are to understand which state is callling this state
@@ -328,6 +336,7 @@ class AligningWithMarker():
                 return self.event.eFacedTowardsMaker3                    
             else:
                 return self.event.eFacedTowardsMaker4
+        #face towards the aruco marker
         elif self.marker_base.y > 0.05:
             move.robot_turn_left()
             return self.event.eMoving
@@ -339,8 +348,6 @@ class AligningWithMarker():
             move.robot_stop()
             return self.event.eStopped
         
-            
-
 
     def move_robot_to_1m(self):
         
@@ -370,7 +377,6 @@ class AligningWithMarker():
         else:
             return self.event.eAlignUsingMoveBase
  
-
 
     def align_robot_movbase(self):
 
@@ -439,6 +445,7 @@ class AligningWithMarker():
         #print('target=' + str(target))        
         return target_x, target_y, z, w
 
+
     def calculate_robot_wrt_marker(self):
         global angle
         #marker_x = 0.8122*x + 0.006213
@@ -472,6 +479,7 @@ class AligningWithMarker():
 
     def robot_reached(self):
         return self.event.eTargetReached
+
 
     def align_robot_CMDvel(self):
         self.calculate_robot_wrt_marker()
@@ -508,9 +516,9 @@ class AligningWithMarker():
         sCheck_alignment = 8
         sRobot_reached = 9
         sAlign_robot_CMDvel = 10
+
     def state_machine(self):
         while(True):
-            self.update_class_values()
             self.TimeSliceCounter += 1
             
             if self.State == self.state.sInit:        
@@ -535,7 +543,7 @@ class AligningWithMarker():
             if self.State == self.state.sInit and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit
             elif self.State == self.state.sInit and self.Event == self.event.eMarkerDetected:
-                self.State = self.state.sface_towards_marker 
+                self.State = self.state.sDecide_marker 
                 self.face_towards_marker_no = 1 
                 self.TimeSliceCounter = 0
                 
@@ -543,7 +551,7 @@ class AligningWithMarker():
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit       
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eFollowingMarker:
-                self.State = self.state.sCheck_alignment     
+                self.State = self.state.sface_towards_marker    
                 self.TimeSliceCounter = 0
             
 
@@ -585,7 +593,7 @@ class AligningWithMarker():
             # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
             #     self.State = self.state.sface_towards_marker
             #     self.TimeSliceCounter = 0
-            sleep(0.2)
+            sleep(1)
 
 
 if __name__ == '__main__':
