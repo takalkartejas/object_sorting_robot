@@ -197,7 +197,7 @@ class AligningWithMarker():
             return self.event.eMarkerNotDetected    
                     
 
-    def update_class_values(self):
+    def update_marker_map_values(self):
         global marker, robot_pose
         if marker != 0:
             for i in range(np.size(marker.markers)):
@@ -213,67 +213,73 @@ class AligningWithMarker():
                     self.marker_map.qy = marker.markers[i].pose.pose.orientation.y
                     self.marker_map.qz = marker.markers[i].pose.pose.orientation.z
                     self.marker_map.qw = marker.markers[i].pose.pose.orientation.w  
+                    self.obj_pose = marker.markers[i].pose # this variable is passed to update_marker_base_values
             
-                    obj_pose = marker.markers[i].pose
+         
+    def update_marker_base_values(self):
+        self.update_marker_map_values()
 
-                    # The following lines transform the pose to base footprint frame.
-                    listener = tf.TransformListener()
-                    try:
-                        listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
-                        (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
-                    except Exception as e:
-                        rospy.logerr('#'*20+"\n\n"+str(e))
-                    t = TransformStamped()
-                    t.transform.translation.x = trans[0]
-                    t.transform.translation.y = trans[1]
-                    t.transform.translation.z = trans[2]
-                    t.transform.rotation.x = rot[0]
-                    t.transform.rotation.y = rot[1]
-                    t.transform.rotation.z = rot[2]
-                    t.transform.rotation.w = rot[3]
-                    obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
-                    obj_pose.header.frame_id = 'base_footprint'
-                    #print('\n obj_pose= ' + str(obj_pose))
+        # The following lines transform the pose to base footprint frame.
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+            (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        obj_pose=tf2_geometry_msgs.do_transform_pose(self.obj_pose,t)
+        obj_pose.header.frame_id = 'base_footprint'
+        #print('\n obj_pose= ' + str(obj_pose))
 
-                    self.marker_base.x = obj_pose.pose.position.x
-                    self.marker_base.y = obj_pose.pose.position.y
-                    self.marker_base.z = obj_pose.pose.position.z
-                    self.marker_base.qx = obj_pose.pose.orientation.x           
-                    self.marker_base.qy = obj_pose.pose.orientation.y
-                    self.marker_base.qz = obj_pose.pose.orientation.z
-                    self.marker_base.qw = obj_pose.pose.orientation.w
-            
-            self.robot_robot.pose.position.x = 0
-            self.robot_robot.pose.position.y = 0
-            self.robot_robot.pose.position.z = 0
-            self.robot_robot.pose.orientation.x = 0
-            self.robot_robot.pose.orientation.y = 0
-            self.robot_robot.pose.orientation.z = 0 
-            self.robot_robot.pose.orientation.w = 1           
+        self.marker_base.x = obj_pose.pose.position.x
+        self.marker_base.y = obj_pose.pose.position.y
+        self.marker_base.z = obj_pose.pose.position.z
+        self.marker_base.qx = obj_pose.pose.orientation.x           
+        self.marker_base.qy = obj_pose.pose.orientation.y
+        self.marker_base.qz = obj_pose.pose.orientation.z
+        self.marker_base.qw = obj_pose.pose.orientation.w
+        print('marker_base=' + str(self.marker_base.y))
 
-            listener = tf.TransformListener()
-            try:
-                listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
-                (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
-            except Exception as e:
-                rospy.logerr('#'*20+"\n\n"+str(e))
-            t = TransformStamped()
-            t.transform.translation.x = trans[0]
-            t.transform.translation.y = trans[1]
-            t.transform.translation.z = trans[2]
-            t.transform.rotation.x = rot[0]
-            t.transform.rotation.y = rot[1]
-            t.transform.rotation.z = rot[2]
-            t.transform.rotation.w = rot[3]
-            intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
-            intermidiate_robot.header.frame_id = 'map' 
 
-            self.robot_map.x = intermidiate_robot.pose.position.x
-            self.robot_map.y = intermidiate_robot.pose.position.y
-            self.robot_map.z =intermidiate_robot.pose.position.z
-            self.robot_map.qz = intermidiate_robot.pose.orientation.z
-            self.robot_map.qw = intermidiate_robot.pose.orientation.w
-            # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
+    def update_robot_map_values(self):
+        self.robot_robot.pose.position.x = 0
+        self.robot_robot.pose.position.y = 0
+        self.robot_robot.pose.position.z = 0
+        self.robot_robot.pose.orientation.x = 0
+        self.robot_robot.pose.orientation.y = 0
+        self.robot_robot.pose.orientation.z = 0 
+        self.robot_robot.pose.orientation.w = 1           
+
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+        intermidiate_robot.header.frame_id = 'map' 
+
+        self.robot_map.x = intermidiate_robot.pose.position.x
+        self.robot_map.y = intermidiate_robot.pose.position.y
+        self.robot_map.z =intermidiate_robot.pose.position.z
+        self.robot_map.qz = intermidiate_robot.pose.orientation.z
+        self.robot_map.qw = intermidiate_robot.pose.orientation.w
+        # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
 
     #user will decide which marker to follow amongst all identified markers
     def decide_marker(self):
@@ -305,32 +311,35 @@ class AligningWithMarker():
     # this function will make the robot face the marker
     def face_towards_marker(self):
         global marker
-
+            
             #object of the class Robot movement
-        if np.size(marker.markers) > 0 :
-            move = RobotMovement()
-            #face towards the aruco marker
-            if self.TimeSliceCounter % self.faced_marker_period == 0:
-                if self.face_towards_marker_no == 1:
-                    return self.event.eFacedTowardsMaker1
-                if self.face_towards_marker_no == 2:
-                    return self.event.eFacedTowardsMaker2
-                if self.face_towards_marker_no == 3:
-                    return self.event.eFacedTowardsMaker3                    
-                else:
-                    return self.event.eFacedTowardsMaker4
-            elif self.marker_base.y > 0.05:
-                move.robot_turn_left()
-                return self.event.eMoving
-            elif self.marker_base.y < -0.05:
-                move.robot_turn_right()
-                return self.event.eMoving
+        if np.size(marker.markers) == 0 :
+            print('marker_not_deteceted')
+        move = RobotMovement()
+        #face towards the aruco marker
 
+        if self.TimeSliceCounter % self.faced_marker_period == 0:
+            # this conditions are to understand which state is callling this state
+            if self.face_towards_marker_no == 1:
+                return self.event.eFacedTowardsMaker1
+            if self.face_towards_marker_no == 2:
+                return self.event.eFacedTowardsMaker2
+            if self.face_towards_marker_no == 3:
+                return self.event.eFacedTowardsMaker3                    
             else:
-                move.robot_stop()
-                return self.event.eStopped
+                return self.event.eFacedTowardsMaker4
+        elif self.marker_base.y > 0.05:
+            move.robot_turn_left()
+            return self.event.eMoving
+        elif self.marker_base.y < -0.05:
+            move.robot_turn_right()
+            return self.event.eMoving
+
         else:
-            return self.event.eMarkerNotDetected
+            move.robot_stop()
+            return self.event.eStopped
+        
+            
 
 
     def move_robot_to_1m(self):
