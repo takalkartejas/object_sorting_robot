@@ -105,13 +105,13 @@ class RobotMovement(object):
         pub.publish(vel)
 
     def robot_turn_left(self):
-        vel.angular.z = 0.1
+        vel.angular.z = 0.2
         vel.linear.x = 0
         print('turning left')
         pub.publish(vel)
 
     def robot_turn_right(self):
-        vel.angular.z = -0.1
+        vel.angular.z = -0.2
         vel.linear.x =0
         print('turning right')
         pub.publish(vel)
@@ -121,7 +121,7 @@ class RobotMovement(object):
 def marker_angle_callback(angle1):
     global angle
     angle = angle1.data
-
+    
     
 def actioncallback(values):
     global ResetTSC
@@ -136,8 +136,6 @@ def amcl_pose_callback(Pose):
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
     global marker 
-    global align
-    align.update_marker_map_values()
     marker = msg
     
     
@@ -217,6 +215,7 @@ class AligningWithMarker():
                     self.marker_map.qw = marker.markers[i].pose.pose.orientation.w  
                     self.obj_pose = marker.markers[i].pose # this variable is passed to update_marker_base_values
                     # print('ob-Pose= ' + str(self.obj_pose))
+                sleep(0.1)
          
 
     def update_marker_base_values(self):
@@ -250,7 +249,7 @@ class AligningWithMarker():
         self.marker_base.qy = obj_pose.pose.orientation.y
         self.marker_base.qz = obj_pose.pose.orientation.z
         self.marker_base.qw = obj_pose.pose.orientation.w
-        print('marker_base=' + str(self.marker_base.y))
+        print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
 
 
     def update_robot_map_values(self):
@@ -411,23 +410,29 @@ class AligningWithMarker():
 
 
     def calculate_target(self):
+        self.update_robot_map_values()
+        self.update_marker_map_values()
         global angle
         #marker_x = 0.8122*x + 0.006213
-       
+        marker_angle = angle
         # find the angle with respect to x axis of map and marker center
+        print('angle1=' + str(marker_angle))
         if marker_angle < 0:
-            marker_angle = 90 + marker_angle
-        if marker_angle > 0:
+            marker_angle = 90.0 + marker_angle
+        elif marker_angle > 0:
             marker_angle = 90 - marker_angle
+        
+        #this marker shows angles only between 0 to 180 even if it is fliped other way, this is to compensate
+        if self.robot_map.x + self.robot_map.y > self.marker_map.x + self.marker_map.y:
+            marker_angle = marker_angle + 180
 
-        marker_angle = math.pi*angle/ 180
+
+        print('angle2=' + str(marker_angle))
+        marker_angle = math.pi*marker_angle/ 180
+        
         target_x_wrt_marker = -1.5
         target_y_wrt_marker = 0
        
-        
-
-        cos_marker = math.cos(marker_angle)
-        sin_marker = math.sin(marker_angle)
         
         target_wrt_marker = [target_x_wrt_marker, target_y_wrt_marker]
         
@@ -438,8 +443,9 @@ class AligningWithMarker():
         target = np.dot(rot,target_wrt_marker) + [self.marker_map.x, self.marker_map.y]
         target_x = target[0]
         target_y =target[1]
-        w = math.cos(-0.5*marker_angle)
-        z = math.sin(-0.5*marker_angle)
+
+        w = math.cos(0.5*marker_angle)
+        z = math.sin(0.5*marker_angle)
         print('target=' + str(target))
         #print('\n marker_angle ='+ str(angle))
         #print('target=' + str(target))        
@@ -450,12 +456,13 @@ class AligningWithMarker():
         global angle
         #marker_x = 0.8122*x + 0.006213
         # find the angle with respect to line between robot and marker center
+        marker_angle = angle
         if marker_angle < 0:
             marker_angle = 90 + marker_angle
         if marker_angle > 0:
             marker_angle = 90 - marker_angle
 
-        marker_angle = math.pi*angle/ 180
+        marker_angle = math.pi*marker_angle/ 180
         
         cos_marker = math.cos(marker_angle)
         sin_marker = math.sin(marker_angle)
