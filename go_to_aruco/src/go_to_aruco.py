@@ -393,22 +393,22 @@ class AligningWithMarker():
         
         global ResetTSC, angle
         # reset timer if feedback is recieved from the actionserver
-        if angle == 2000.0:
-            return self.event.eAlignUsingMoveBase
-        else:
-            if ResetTSC == True:
-                self.TimeSliceCounter = 0
-                ResetTSC = False      
+        if ResetTSC == True:
+            self.TimeSliceCounter = 0
+            ResetTSC = False      
 
-            #if it is first time 
-            if self.Event == self.event.eAlignUsingMoveBase:
+        #if it is first time 
+        if self.Event == self.event.eAlignUsingMoveBase or self.Event == self.event.eFacedTowardsMaker1:
+            if angle == 2000:
+                return self.event.eAlignUsingMoveBase
+            else:    
                 target_x, target_y, z, w = self.calculate_target()
                 self.move_base_client(target_x, target_y, z,w)
                 return self.event.eMoving
-            elif self.TimeSliceCounter < self.robot_moving_period:
-                return self.event.eMoving
-            else:
-                return self.event.eTargetReached
+        elif self.TimeSliceCounter < self.robot_moving_period:
+            return self.event.eMoving
+        else:
+            return self.event.eTargetReached
         
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
@@ -440,7 +440,7 @@ class AligningWithMarker():
         #this marker shows angles only between 0 to 180 even if it is fliped other way, this is to compensate
         if self.robot_map.x + self.robot_map.y > self.marker_map.x + self.marker_map.y:
             marker_angle = marker_angle + 180
-
+            print('marker_angle=' + str(marker_angle))
 
         print('angle2=' + str(marker_angle))
         marker_angle = math.pi*marker_angle/ 180
@@ -465,6 +465,7 @@ class AligningWithMarker():
         #print('\n marker_angle ='+ str(angle))
         #print('target=' + str(target))        
         return target_x, target_y, z, w
+
 
     def calculate_robot_angle(self):
 
@@ -638,8 +639,6 @@ class AligningWithMarker():
                 self. Event = self.face_towards_marker()
             elif self.State == self.state.sMove_robot_to_1m:
                 self.Event = self.move_robot_to_1m()
-            elif self.State == self.state.sCheck_alignment:
-                self.Event = self.check_alignment()
             elif self.State == self.state.sAlign_robot_movebase:
                 self.Event = self.align_robot_movbase()   
             elif self.State == self.state.sAlign_robot_CMDvel:
@@ -713,7 +712,7 @@ class AligningWithMarker():
 
             elif self.State == self.state.sTurn_left_90 and self.Event == self.event.eMoving:
                 self.State = self.state.sTurn_left_90
-            elif self.State == self.state.sTurn_right_90 and self.Event == self.event.eTargetReached:
+            elif self.State == self.state.sTurn_left_90 and self.Event == self.event.eTargetReached:
                 self.State = self.state.sMove_to_centeraxis
 
 
