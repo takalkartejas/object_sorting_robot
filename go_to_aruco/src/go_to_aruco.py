@@ -234,36 +234,38 @@ class AligningWithMarker():
         self.update_marker_map_values()
         if self.obj_pose == 0:
             sleep(0.1)
+            print('unable to get obj_pose')
             self.update_marker_base_values()
             
-            print('unable to get obj_pose')
-        # The following lines transform the pose to base footprint frame.
-        listener = tf.TransformListener()
-        try:
-            listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
-            (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
-        except Exception as e:
-            rospy.logerr('#'*20+"\n\n"+str(e))
-        t = TransformStamped()
-        t.transform.translation.x = trans[0]
-        t.transform.translation.y = trans[1]
-        t.transform.translation.z = trans[2]
-        t.transform.rotation.x = rot[0]
-        t.transform.rotation.y = rot[1]
-        t.transform.rotation.z = rot[2]
-        t.transform.rotation.w = rot[3]
-        obj_pose=tf2_geometry_msgs.do_transform_pose(self.obj_pose,t)
-        obj_pose.header.frame_id = 'base_footprint'
-        #print('\n obj_pose= ' + str(obj_pose))
+            
+        else:
+            # The following lines transform the pose to base footprint frame.
+            listener = tf.TransformListener()
+            try:
+                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+                (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+            except Exception as e:
+                rospy.logerr('#'*20+"\n\n"+str(e))
+            t = TransformStamped()
+            t.transform.translation.x = trans[0]
+            t.transform.translation.y = trans[1]
+            t.transform.translation.z = trans[2]
+            t.transform.rotation.x = rot[0]
+            t.transform.rotation.y = rot[1]
+            t.transform.rotation.z = rot[2]
+            t.transform.rotation.w = rot[3]
+            obj_pose=tf2_geometry_msgs.do_transform_pose(self.obj_pose,t)
+            obj_pose.header.frame_id = 'base_footprint'
+            #print('\n obj_pose= ' + str(obj_pose))
 
-        self.marker_base.x = obj_pose.pose.position.x
-        self.marker_base.y = obj_pose.pose.position.y
-        self.marker_base.z = obj_pose.pose.position.z
-        self.marker_base.qx = obj_pose.pose.orientation.x           
-        self.marker_base.qy = obj_pose.pose.orientation.y
-        self.marker_base.qz = obj_pose.pose.orientation.z
-        self.marker_base.qw = obj_pose.pose.orientation.w
-        print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
+            self.marker_base.x = obj_pose.pose.position.x
+            self.marker_base.y = obj_pose.pose.position.y
+            self.marker_base.z = obj_pose.pose.position.z
+            self.marker_base.qx = obj_pose.pose.orientation.x           
+            self.marker_base.qy = obj_pose.pose.orientation.y
+            self.marker_base.qz = obj_pose.pose.orientation.z
+            self.marker_base.qw = obj_pose.pose.orientation.w
+            print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
 
 
     def update_robot_map_values(self):
@@ -369,7 +371,7 @@ class AligningWithMarker():
         
 
     def move_robot_to_1m(self):
-        
+        self.update_marker_base_values()
         # this linear eqn. is dervied using regression by manully find the values 
         #actual_x = 0.8122*x + 0.006213 
         actual_x = self.marker_base.x
