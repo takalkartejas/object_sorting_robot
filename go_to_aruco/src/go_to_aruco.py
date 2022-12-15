@@ -389,33 +389,26 @@ class AligningWithMarker():
             return self.event.eStopped
 
 
-    def check_alignment(self):
-        global angle
-        move = RobotMovement()
-        if angle == 2000.0:
-            return self.event.eAngleNotFound
-
-        else:
-            return self.event.eAlignUsingMoveBase
- 
-
     def align_robot_movbase(self):
-
-        global ResetTSC
+        
+        global ResetTSC, angle
         # reset timer if feedback is recieved from the actionserver
-        if ResetTSC == True:
-            self.TimeSliceCounter = 0
-            ResetTSC = False      
-
-        #if it is first time 
-        if self.Event == self.event.eAlignUsingMoveBase:
-            target_x, target_y, z, w = self.calculate_target()
-            self.move_base_client(target_x, target_y, z,w)
-            return self.event.eMoving
-        elif self.TimeSliceCounter < self.robot_moving_period:
-            return self.event.eMoving
+        if angle == 2000.0:
+            return self.event.eAlignUsingMoveBase
         else:
-            return self.event.eTargetReached
+            if ResetTSC == True:
+                self.TimeSliceCounter = 0
+                ResetTSC = False      
+
+            #if it is first time 
+            if self.Event == self.event.eAlignUsingMoveBase:
+                target_x, target_y, z, w = self.calculate_target()
+                self.move_base_client(target_x, target_y, z,w)
+                return self.event.eMoving
+            elif self.TimeSliceCounter < self.robot_moving_period:
+                return self.event.eMoving
+            else:
+                return self.event.eTargetReached
         
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
@@ -627,12 +620,11 @@ class AligningWithMarker():
         sGet_angle = 5
         sMove_robot_movebase = 6
         sAlign_robot_movebase = 7
-        sCheck_alignment = 8
-        sRobot_reached = 9
-        sAlign_robot_CMDvel = 10
-        sTurn_right_90 = 11
-        sTurn_left_90 = 12
-        sMove_to_centeraxis = 13
+        sRobot_reached = 8
+        sAlign_robot_CMDvel = 9
+        sTurn_right_90 = 10
+        sTurn_left_90 = 11
+        sMove_to_centeraxis = 12
 
     def state_machine(self):
         while(True):
@@ -684,7 +676,7 @@ class AligningWithMarker():
                 self.State = self.state.sface_towards_marker
                 self.TimeSliceCounter = 0
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
-                self.State = self.state.sAlign_robot_CMDvel
+                self.State = self.state.sAlign_robot_movebase
                 self.TimeSliceCounter = 0
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
                 self.State = self.state.sAlign_robot_CMDvel
@@ -693,17 +685,9 @@ class AligningWithMarker():
                 self.State = self.state.sRobot_reached
                 self.TimeSliceCounter = 0
 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
-                self.State = self.state.sMove_robot_to_1m
-                self.TimeSliceCounter = 0 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAlignUsingMoveBase:
+            elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eAlignUsingMoveBase:
                 self.State = self.state.sAlign_robot_movebase
-                self.TimeSliceCounter = 0 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAngleNotFound:
-                self.State = self.state.sCheck_alignment
-                self.TimeSliceCounter = 0 
-
-
+                self.TimeSliceCounter = 0            
             elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eMoving:
                 self.State = self.state.sAlign_robot_movebase
             elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
