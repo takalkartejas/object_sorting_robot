@@ -94,8 +94,9 @@ class RobotMovement(object):
         global pub
 
     def robot_forward(self):
-        vel.linear.x = 0.1
+        vel.linear.x = 0.2
         vel.angular.z =0
+        print('moving forward')
         pub.publish(vel)
 
     def robot_stop(self):
@@ -111,9 +112,9 @@ class RobotMovement(object):
         pub.publish(vel)
 
     def robot_turn_left_fast(self):
-        vel.angular.z = 0.6
+        vel.angular.z = 0.8
         vel.linear.x = 0
-        print('turning left')
+        print('turning left fast')
         pub.publish(vel)
 
     def robot_turn_right(self):
@@ -125,7 +126,7 @@ class RobotMovement(object):
     def robot_turn_right_fast(self):
         vel.angular.z = -0.6
         vel.linear.x =0
-        print('turning right')
+        print('turning right fast')
         pub.publish(vel)       
 
 '''calback functions'''
@@ -349,8 +350,14 @@ class AligningWithMarker():
             else:
                 return self.event.eFacedTowardsMaker4
         #face towards the aruco marker
+        elif self.marker_base.y > 0.3:
+            move.robot_turn_left_fast()
+            return self.event.eMoving
         elif self.marker_base.y > 0.05:
             move.robot_turn_left()
+            return self.event.eMoving
+        elif self.marker_base.y < -0.3:
+            move.robot_turn_right_fast()
             return self.event.eMoving
         elif self.marker_base.y < -0.05:
             move.robot_turn_right()
@@ -471,7 +478,6 @@ class AligningWithMarker():
         self.robot_map_angle = math.degrees(self.robot_map_angle)
         # we get angles from -90 to +90
         # we need to check in which quadrant the angle lies to give it a value between 0 to 360
-        print('\n angle1=' + str(self.robot_map_angle))
         # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
         if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
             self.robot_map_angle = self.robot_map_angle
@@ -506,11 +512,14 @@ class AligningWithMarker():
         if self.robot_map.x + self.robot_map.y > self.marker_map.x + self.marker_map.y:
             marker_angle = marker_angle + 180
 
-        marker_angle = math.pi*marker_angle/ 180
         self.calculate_robot_angle()
         self.marker_robot_angle = marker_angle  - self.robot_map_angle 
+        print('\n marker_robot_angle1=' + str(self.marker_robot_angle))
+
+        if self.marker_robot_angle > 90 or self.marker_robot_angle < -90:
+            self.marker_robot_angle = 360 + self.marker_robot_angle
         
-        print('angle=' + str(self.marker_robot_angle))
+        print('\n marker_robot_angle2=' + str(self.marker_robot_angle))
        
 
     def robot_reached(self):
@@ -530,7 +539,7 @@ class AligningWithMarker():
                     self.target_angle = self.target_angle + 360
                 return self.event.eTurnRight
 
-            elif self.marker_robot_angle < 10:
+            elif self.marker_robot_angle < -10:
                 self.target_angle = self.robot_map_angle + 90
                 if self.target_angle > 360:
                     self.target_angle = self.target_angle - 360
@@ -541,6 +550,7 @@ class AligningWithMarker():
         else:
             return self.event.eAngleNotFound
 
+
     def turn_right_90(self):
         move = RobotMovement()
         self.update_robot_map_values()
@@ -548,12 +558,16 @@ class AligningWithMarker():
         print( '\n target = ' + str(self.target_angle) + ' angle= ' + str(self.robot_map_angle))
         # if self.robot_map.qw < 0:
         #     self.robot_map_angle = 120 - self.robot_map_angle + 240
-        if self.robot_map_angle > self.target_angle:
+        if self.robot_map_angle > self.target_angle + 15 or self.robot_map_angle < self.target_angle - 15:
             move.robot_turn_right_fast()
+            return self.event.eMoving
+        elif self.robot_map_angle > self.target_angle + 3 or self.robot_map_angle < self.target_angle - 3:
+            move.robot_turn_right()
             return self.event.eMoving
         else:
             move.robot_stop()
             return self.event.eTargetReached
+
 
     def turn_left_90(self):
         move = RobotMovement()
@@ -562,18 +576,26 @@ class AligningWithMarker():
         
         print( '\n target = ' + str(self.target_angle) + ' angle= ' + str(self.robot_map_angle) + ' qz =' + str(self.robot_map.qz))
 
-        if self.robot_map_angle < self.target_angle:
+        if self.robot_map_angle > self.target_angle + 15 or self.robot_map_angle < self.target_angle - 15:
             move.robot_turn_left_fast()
+            return self.event.eMoving
+        elif self.robot_map_angle > self.target_angle + 3 or self.robot_map_angle < self.target_angle - 3:
+            move.robot_turn_left()
             return self.event.eMoving
         else:
             move.robot_stop()
             return self.event.eTargetReached
 
-    def move_to_center_axis(self):
+
+    def move_to_centeraxis(self):
         self.calculate_robot_wrt_marker()
         move = RobotMovement()
-        if self.marker_robot_angle > 10 or self.marker_robot_angle < -10:
-            move.robot_forward()
+        move.robot_forward()
+        sleep(3)
+        move.robot_forward()
+        sleep(3)
+        move.robot_stop()
+        return self.event.eStopped
 
     class event(Enum):
         eNone = 0
@@ -608,6 +630,7 @@ class AligningWithMarker():
         sAlign_robot_CMDvel = 10
         sTurn_right_90 = 11
         sTurn_left_90 = 12
+        sMove_to_centeraxis = 13
 
     def state_machine(self):
         while(True):
@@ -632,7 +655,9 @@ class AligningWithMarker():
             elif self.State == self.state.sTurn_left_90:
                 self.Event = self.turn_left_90() 
             elif self.State == self.state.sTurn_right_90:
-                self.Event = self.turn_right_90()              
+                self.Event = self.turn_right_90()      
+            elif self.State == self.state.sMove_to_centeraxis:
+                self.Event = self.move_to_centeraxis()                         
             # else:
             #     State = init()
 
@@ -662,7 +687,9 @@ class AligningWithMarker():
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
                 self.State = self.state.sAlign_robot_CMDvel
                 self.TimeSliceCounter = 0
-
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker3:
+                self.State = self.state.sRobot_reached
+                self.TimeSliceCounter = 0
 
             elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
                 self.State = self.state.sMove_robot_to_1m
@@ -682,19 +709,42 @@ class AligningWithMarker():
                 self.face_towards_marker_no = 2
                 self.TimeSliceCounter = 0            
 
+
             elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eTurnRight:
                 self.State = self.state.sTurn_right_90
             elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eTurnLeft:
                 self.State = self.state.sTurn_left_90
             elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eTargetReached:
-                self.State = self.state.sAlign_robot_CMDvel               
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0                               
 
-            # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
-            #     self.State = self.state.sMove_robot_to_1m
-            #     self.TimeSliceCounter = 0
-            # elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
-            #     self.State = self.state.sface_towards_marker
-            #     self.TimeSliceCounter = 0
+
+            elif self.State == self.state.sTurn_right_90 and self.Event == self.event.eMoving:
+                self.State = self.state.sTurn_right_90
+            elif self.State == self.state.sTurn_right_90 and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_to_centeraxis                
+
+
+            elif self.State == self.state.sTurn_left_90 and self.Event == self.event.eMoving:
+                self.State = self.state.sTurn_left_90
+            elif self.State == self.state.sTurn_right_90 and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_to_centeraxis
+
+
+            elif self.State == self.state.sMove_to_centeraxis and self.Event == self.event.eStopped:
+                self.State = self.state.sface_towards_marker
+                self.face_towards_marker_no = 2
+                self.TimeSliceCounter = 0            
+
+            
+
+            elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0
+            elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
+                self.State = self.state.sface_towards_marker
+                self.face_towards_marker_no = 3
+                self.TimeSliceCounter = 0
             sleep(1)
 
 
