@@ -11,6 +11,11 @@ import actionlib
 import math
 from std_msgs.msg import Float32
 from enum import Enum
+import tf
+import tf2_ros
+from tf2_ros import TransformStamped
+import tf2_geometry_msgs
+
 
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
@@ -89,8 +94,9 @@ class RobotMovement(object):
         global pub
 
     def robot_forward(self):
-        vel.linear.x = 0.1
+        vel.linear.x = 0.2
         vel.angular.z =0
+        print('moving forward')
         pub.publish(vel)
 
     def robot_stop(self):
@@ -100,23 +106,34 @@ class RobotMovement(object):
         pub.publish(vel)
 
     def robot_turn_left(self):
-        vel.angular.z = 0.1
+        vel.angular.z = 0.2
         vel.linear.x = 0
         print('turning left')
         pub.publish(vel)
 
+    def robot_turn_left_fast(self):
+        vel.angular.z = 0.8
+        vel.linear.x = 0
+        print('turning left fast')
+        pub.publish(vel)
+
     def robot_turn_right(self):
-        vel.angular.z = -0.1
+        vel.angular.z = -0.2
         vel.linear.x =0
         print('turning right')
         pub.publish(vel)
-
+    
+    def robot_turn_right_fast(self):
+        vel.angular.z = -0.6
+        vel.linear.x =0
+        print('turning right fast')
+        pub.publish(vel)       
 
 '''calback functions'''
 def marker_angle_callback(angle1):
     global angle
     angle = angle1.data
-
+    
     
 def actioncallback(values):
     global ResetTSC
@@ -127,17 +144,13 @@ def actioncallback(values):
 def amcl_pose_callback(Pose):
     global robot_pose
     robot_pose = Pose
-    align = AligningWithMarker()
     
-
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
     global marker 
-    align = AligningWithMarker()
     marker = msg
     
     
-
 
 
 class AligningWithMarker():
@@ -153,7 +166,7 @@ class AligningWithMarker():
         self.align_using_movebase = True
         self.face_towards_marker2 = False
         #counters
-        self.faced_marker_period = 5
+        self.faced_marker_period = 3
         self.one_meter_period = 5
         self.robot_moving_period = 5
         self.TimeSliceCounter = 0
@@ -162,14 +175,26 @@ class AligningWithMarker():
         self.Event = self.event.eNone
         #marker
         self.marker_id = 0
-        self.x = 0
-        self.y = 0
-        self.z = 0
-        self.qx = 0           
-        self.qy = 0
-        self.qz = 0
-        self.qw = 0 
 
+        #To know what state has called face_towards_marker
+        self.face_towards_marker_no = 0
+        self.obj_pose = 0
+        self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
+        class pose():
+            x = 0
+            y = 0
+            z = 0
+            qx = 0
+            qy = 0
+            qz = 0
+            qw = 0
+        
+        # a_b = position of a wrt b
+        self.marker_map = pose()
+        self.marker_base = pose()
+        self.robot_map = pose()
+        self.robot_marker = pose()
+            
 
     def init(self):
         global marker
@@ -182,28 +207,100 @@ class AligningWithMarker():
             return self.event.eMarkerNotDetected    
                     
 
-    def update_class_values(self):
+    def update_marker_map_values(self):
         global marker, robot_pose
+        
         if marker != 0:
+            
             for i in range(np.size(marker.markers)):
             # The position of id_ may shift so always verify if the pos matches with required id and 
             # then save all data of ar_marker_pose topic in the variables
                 
                 if marker.markers[i].id == self.id_:
                     self.marker_id = marker.markers[i].id
-                    self.x = marker.markers[i].pose.pose.position.x
-                    self.y = marker.markers[i].pose.pose.position.y
-                    self.z = marker.markers[i].pose.pose.position.z
-                    self.qx = marker.markers[i].pose.pose.orientation.x             
-                    self.qy = marker.markers[i].pose.pose.orientation.y
-                    self.qz = marker.markers[i].pose.pose.orientation.z
-                    self.qw = marker.markers[i].pose.pose.orientation.w  
-            self.rob_x = robot_pose.pose.pose.position.x
-            self.rob_y = robot_pose.pose.pose.position.y
-            self.rob_z =robot_pose.pose.pose.position.z
-            self.rob_qz = robot_pose.pose.pose.orientation.z
-            self.rob_qw = robot_pose.pose.pose.orientation.w
+                    self.marker_map.x = marker.markers[i].pose.pose.position.x
+                    self.marker_map.y = marker.markers[i].pose.pose.position.y
+                    self.marker_map.z = marker.markers[i].pose.pose.position.z
+                    self.marker_map.qx = marker.markers[i].pose.pose.orientation.x             
+                    self.marker_map.qy = marker.markers[i].pose.pose.orientation.y
+                    self.marker_map.qz = marker.markers[i].pose.pose.orientation.z
+                    self.marker_map.qw = marker.markers[i].pose.pose.orientation.w  
+                    self.obj_pose = marker.markers[i].pose # this variable is passed to update_marker_base_values
+                    # print('ob-Pose= ' + str(self.obj_pose))
+                sleep(0.1)
+         
+
+    def update_marker_base_values(self):
+        self.update_marker_map_values()
+        if self.obj_pose == 0:
+            sleep(0.1)
+            print('unable to get obj_pose')
+            self.update_marker_base_values()
             
+            
+        else:
+            # The following lines transform the pose to base footprint frame.
+            listener = tf.TransformListener()
+            try:
+                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+                (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+            except Exception as e:
+                rospy.logerr('#'*20+"\n\n"+str(e))
+            t = TransformStamped()
+            t.transform.translation.x = trans[0]
+            t.transform.translation.y = trans[1]
+            t.transform.translation.z = trans[2]
+            t.transform.rotation.x = rot[0]
+            t.transform.rotation.y = rot[1]
+            t.transform.rotation.z = rot[2]
+            t.transform.rotation.w = rot[3]
+            obj_pose=tf2_geometry_msgs.do_transform_pose(self.obj_pose,t)
+            obj_pose.header.frame_id = 'base_footprint'
+            #print('\n obj_pose= ' + str(obj_pose))
+
+            self.marker_base.x = obj_pose.pose.position.x
+            self.marker_base.y = obj_pose.pose.position.y
+            self.marker_base.z = obj_pose.pose.position.z
+            self.marker_base.qx = obj_pose.pose.orientation.x           
+            self.marker_base.qy = obj_pose.pose.orientation.y
+            self.marker_base.qz = obj_pose.pose.orientation.z
+            self.marker_base.qw = obj_pose.pose.orientation.w
+            print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
+
+
+    def update_robot_map_values(self):
+        self.robot_robot.pose.position.x = 0
+        self.robot_robot.pose.position.y = 0
+        self.robot_robot.pose.position.z = 0
+        self.robot_robot.pose.orientation.x = 0
+        self.robot_robot.pose.orientation.y = 0
+        self.robot_robot.pose.orientation.z = 0 
+        self.robot_robot.pose.orientation.w = 1           
+
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+        intermidiate_robot.header.frame_id = 'map' 
+
+        self.robot_map.x = intermidiate_robot.pose.position.x
+        self.robot_map.y = intermidiate_robot.pose.position.y
+        self.robot_map.z =intermidiate_robot.pose.position.z
+        self.robot_map.qz = intermidiate_robot.pose.orientation.z
+        self.robot_map.qw = intermidiate_robot.pose.orientation.w
+        # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
+
     #user will decide which marker to follow amongst all identified markers
     def decide_marker(self):
         global marker
@@ -234,35 +331,50 @@ class AligningWithMarker():
     # this function will make the robot face the marker
     def face_towards_marker(self):
         global marker
+        # we need base value of y
+        self.update_marker_base_values()    
+            
+        if np.size(marker.markers) == 0 :
+            print('marker_not_deteceted')
+        #object of the class Robot movement
+        move = RobotMovement()
 
-            #object of the class Robot movement
-        if np.size(marker.markers) > 0 :
-            move = RobotMovement()
-            #face towards the aruco marker
-            if self.TimeSliceCounter % self.faced_marker_period == 0:
-                if self.face_towards_marker2:
-                    return self.event.eFacedTowardsMaker2
-                else:
-                    return self.event.eFacedTowardsMaker1
-            elif self.y > 0.05:
-                move.robot_turn_left()
-                return self.event.eMoving
-            elif self.y < -0.05:
-                move.robot_turn_right()
-                return self.event.eMoving
+        
 
+        if self.TimeSliceCounter % self.faced_marker_period == 0:
+            # this conditions are to understand which state is callling this state
+            if self.face_towards_marker_no == 1:
+                return self.event.eFacedTowardsMaker1
+            if self.face_towards_marker_no == 2:
+                return self.event.eFacedTowardsMaker2
+            if self.face_towards_marker_no == 3:
+                return self.event.eFacedTowardsMaker3                    
             else:
-                move.robot_stop()
-                return self.event.eStopped
-        else:
-            return self.event.eMarkerNotDetected
+                return self.event.eFacedTowardsMaker4
+        #face towards the aruco marker
+        elif self.marker_base.y > 0.3:
+            move.robot_turn_left_fast()
+            return self.event.eMoving
+        elif self.marker_base.y > 0.05:
+            move.robot_turn_left()
+            return self.event.eMoving
+        elif self.marker_base.y < -0.3:
+            move.robot_turn_right_fast()
+            return self.event.eMoving
+        elif self.marker_base.y < -0.05:
+            move.robot_turn_right()
+            return self.event.eMoving
 
+        else:
+            move.robot_stop()
+            return self.event.eStopped
+        
 
     def move_robot_to_1m(self):
-        
+        self.update_marker_base_values()
         # this linear eqn. is dervied using regression by manully find the values 
         #actual_x = 0.8122*x + 0.006213 
-        actual_x = self.x
+        actual_x = self.marker_base.x
         target_x = 1
         move = RobotMovement()
 
@@ -276,52 +388,28 @@ class AligningWithMarker():
             move.robot_stop()
             return self.event.eStopped
 
-    # this function will move the robot initially approximately 1m from the marker
-    def move_robot_movebase(self):
-        # here the robot is already facing the marker
-        # give it the position 1 m away in the direction it is looking at
-        
-        move_dist = x - 1.5 # 1.5m away from the robot
-        
-        angle = 2*math.acos(self.rob_qw)
-        goal_x = math.cos(angle)*move_dist + self.rob_x
-        goal_y = math.sin(angle)*move_dist + self.rob_y
-        print('goalx=' + str(goal_x), 'goaly=' + str(goal_y))
-        self.move_base_client(goal_x, goal_y, self.rob_qz, self.rob_qw)
-    
-
-    def check_alignment(self):
-        global angle
-        move = RobotMovement()
-        if angle == 2000.0:
-            return self.event.eAngleNotFound
-        elif angle == 0:
-            return self.event.eTargetReached
-        elif self.x > 1.5:
-            return self.event.eAlignUsingMoveBase
-        else:
-            return self.event.eAlignUsingCMDvel
-
 
     def align_robot_movbase(self):
-
-        global ResetTSC
+        
+        global ResetTSC, angle
         # reset timer if feedback is recieved from the actionserver
         if ResetTSC == True:
             self.TimeSliceCounter = 0
             ResetTSC = False      
 
         #if it is first time 
-        if self.Event == self.event.eAlignUsingMoveBase:
-            target_x, target_y, z, w = self.calculate_target()
-            self.move_base_client(target_x, target_y, z,w)
-            return self.event.eMoving
+        if self.Event == self.event.eAlignUsingMoveBase or self.Event == self.event.eFacedTowardsMaker1:
+            if angle == 2000:
+                return self.event.eAlignUsingMoveBase
+            else:    
+                target_x, target_y, z, w = self.calculate_target()
+                self.move_base_client(target_x, target_y, z,w)
+                return self.event.eMoving
         elif self.TimeSliceCounter < self.robot_moving_period:
             return self.event.eMoving
         else:
             return self.event.eTargetReached
         
-
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
         global client
@@ -337,42 +425,173 @@ class AligningWithMarker():
 
 
     def calculate_target(self):
+        self.update_robot_map_values()
+        self.update_marker_map_values()
         global angle
         #marker_x = 0.8122*x + 0.006213
-        marker_angle = math.pi*angle/ 180
-        # find the angle with respect to line between robot and marker center
+        marker_angle = angle
+        # find the angle with respect to x axis of map and marker center
+        print('angle1=' + str(marker_angle))
         if marker_angle < 0:
-            marker_angle = 90 + marker_angle
-        if marker_angle > 0:
+            marker_angle = 90.0 + marker_angle
+        elif marker_angle > 0:
             marker_angle = 90 - marker_angle
+        
+        #this marker shows angles only between 0 to 180 even if it is fliped other way, this is to compensate
+        if self.robot_map.x + self.robot_map.y > self.marker_map.x + self.marker_map.y:
+            marker_angle = marker_angle + 180
+            print('marker_angle=' + str(marker_angle))
 
-        # calculate the postion of the point with respect to the robot
-        # this calculation is done considering robot is looking at the center of marker
-        cos_marker = math.cos(marker_angle)
-        sin_marker = math.sin(marker_angle)
-        target_x_wrt_robot = self.x - 1.2*cos_marker
-        target_y_wrt_robot = 1.2*sin_marker
-        target_wrt_robot = [target_x_wrt_robot, target_y_wrt_robot]
+        print('angle2=' + str(marker_angle))
+        marker_angle = math.pi*marker_angle/ 180
+        
+        target_x_wrt_marker = -1.5
+        target_y_wrt_marker = 0
+       
+        
+        target_wrt_marker = [target_x_wrt_marker, target_y_wrt_marker]
         
         # convert the reference frame to map using rotation and translation
-        rob_angle = 2*math.acos(self.rob_qw)
-        cos_theta = math.cos(rob_angle)
-        sin_theta = math.sin(rob_angle)
+        cos_theta = math.cos(marker_angle)
+        sin_theta = math.sin(marker_angle)
         rot = [[cos_theta, -sin_theta],[sin_theta, cos_theta]]
-        target = np.dot(rot,target_wrt_robot) + [self.rob_x, self.rob_y]
+        target = np.dot(rot,target_wrt_marker) + [self.marker_map.x, self.marker_map.y]
         target_x = target[0]
         target_y =target[1]
-        w = math.cos(-0.5*marker_angle)
-        z = math.sin(-0.5*marker_angle)
+
+        w = math.cos(0.5*marker_angle)
+        z = math.sin(0.5*marker_angle)
         print('target=' + str(target))
         #print('\n marker_angle ='+ str(angle))
         #print('target=' + str(target))        
         return target_x, target_y, z, w
 
 
+    def calculate_robot_angle(self):
+
+        #euler angle formula for ez
+        self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
+        self.robot_map_angle = math.degrees(self.robot_map_angle)
+        # we get angles from -90 to +90
+        # we need to check in which quadrant the angle lies to give it a value between 0 to 360
+        # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
+        if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
+            self.robot_map_angle = self.robot_map_angle
+
+        # 2nd quadrant = -90 to 0 ; qz = 0.7071068 to 1 ; actual range = 90 to 180
+        elif -90.0 < self.robot_map_angle < 0.0 and 0.7071068 < self.robot_map.qz < 1.0:
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 90.0 
+
+        # 3rd quadrant = 0 to 90 ; qz = else ; actual range = 180 to 270
+        elif 0.0 < self.robot_map_angle < 90.0:
+            self.robot_map_angle = self.robot_map_angle + 180.0
+
+        # 4th quadrant = else ; actual range = 270 to 360
+        else: 
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
+
+
+    def calculate_robot_wrt_marker(self):
+        self.update_robot_map_values()
+        self.update_marker_map_values()
+        global angle
+        #marker_x = 0.8122*x + 0.006213
+        marker_angle = angle
+        # find the angle with respect to x axis of map and marker center
+        
+        if marker_angle < 0:
+            marker_angle = 90.0 + marker_angle
+        elif marker_angle > 0:
+            marker_angle = 90 - marker_angle
+        
+        #this marker shows angles only between 0 to 180 even if it is fliped other way, this is to compensate
+        if self.robot_map.x + self.robot_map.y > self.marker_map.x + self.marker_map.y:
+            marker_angle = marker_angle + 180
+
+        self.calculate_robot_angle()
+        self.marker_robot_angle = marker_angle  - self.robot_map_angle 
+        print('\n marker_robot_angle1=' + str(self.marker_robot_angle))
+
+        if self.marker_robot_angle > 90 or self.marker_robot_angle < -90:
+            self.marker_robot_angle = 360 + self.marker_robot_angle
+        
+        print('\n marker_robot_angle2=' + str(self.marker_robot_angle))
+       
+
     def robot_reached(self):
         return self.event.eTargetReached
 
+
+    def align_robot_CMDvel(self):
+        global angle
+        if angle != 2000:
+            self.calculate_robot_wrt_marker()
+            
+            
+
+            if self.marker_robot_angle > 10:
+                self.target_angle = self.robot_map_angle - 90
+                if self.target_angle < 0:
+                    self.target_angle = self.target_angle + 360
+                return self.event.eTurnRight
+
+            elif self.marker_robot_angle < -10:
+                self.target_angle = self.robot_map_angle + 90
+                if self.target_angle > 360:
+                    self.target_angle = self.target_angle - 360
+                return self.event.eTurnLeft
+
+            else: 
+                return self.event.eTargetReached
+        else:
+            return self.event.eAngleNotFound
+
+
+    def turn_right_90(self):
+        move = RobotMovement()
+        self.update_robot_map_values()
+        self.calculate_robot_angle()
+        print( '\n target = ' + str(self.target_angle) + ' angle= ' + str(self.robot_map_angle))
+        # if self.robot_map.qw < 0:
+        #     self.robot_map_angle = 120 - self.robot_map_angle + 240
+        if self.robot_map_angle > self.target_angle + 15 or self.robot_map_angle < self.target_angle - 15:
+            move.robot_turn_right_fast()
+            return self.event.eMoving
+        elif self.robot_map_angle > self.target_angle + 3 or self.robot_map_angle < self.target_angle - 3:
+            move.robot_turn_right()
+            return self.event.eMoving
+        else:
+            move.robot_stop()
+            return self.event.eTargetReached
+
+
+    def turn_left_90(self):
+        move = RobotMovement()
+        self.update_robot_map_values()
+        self.calculate_robot_angle()
+        
+        print( '\n target = ' + str(self.target_angle) + ' angle= ' + str(self.robot_map_angle) + ' qz =' + str(self.robot_map.qz))
+
+        if self.robot_map_angle > self.target_angle + 15 or self.robot_map_angle < self.target_angle - 15:
+            move.robot_turn_left_fast()
+            return self.event.eMoving
+        elif self.robot_map_angle > self.target_angle + 3 or self.robot_map_angle < self.target_angle - 3:
+            move.robot_turn_left()
+            return self.event.eMoving
+        else:
+            move.robot_stop()
+            return self.event.eTargetReached
+
+
+    def move_to_centeraxis(self):
+        self.calculate_robot_wrt_marker()
+        move = RobotMovement()
+        move.robot_forward()
+        sleep(3)
+        move.robot_forward()
+        sleep(3)
+        move.robot_stop()
+        return self.event.eStopped
 
     class event(Enum):
         eNone = 0
@@ -384,10 +603,14 @@ class AligningWithMarker():
         eTargetReached = 6
         eFacedTowardsMaker1 = 7
         eFacedTowardsMaker2 = 8
-        eReached1m = 9
-        eAngleNotFound = 10
+        eFacedTowardsMaker3 = 9
+        eFacedTowardsMaker4 = 10
         eAlignUsingMoveBase = 11
         eAlignUsingCMDvel = 12
+        eReached1m = 13
+        eAngleNotFound = 14
+        eTurnRight = 15
+        eTurnLeft = 16
 
     class state(Enum):
         sInit = 0
@@ -398,12 +621,14 @@ class AligningWithMarker():
         sGet_angle = 5
         sMove_robot_movebase = 6
         sAlign_robot_movebase = 7
-        sCheck_alignment = 8
-        sRobot_reached = 9
+        sRobot_reached = 8
+        sAlign_robot_CMDvel = 9
+        sTurn_right_90 = 10
+        sTurn_left_90 = 11
+        sMove_to_centeraxis = 12
 
     def state_machine(self):
         while(True):
-            self.update_class_values()
             self.TimeSliceCounter += 1
             
             if self.State == self.state.sInit:        
@@ -414,12 +639,18 @@ class AligningWithMarker():
                 self. Event = self.face_towards_marker()
             elif self.State == self.state.sMove_robot_to_1m:
                 self.Event = self.move_robot_to_1m()
-            elif self.State == self.state.sCheck_alignment:
-                self.Event = self.check_alignment()
             elif self.State == self.state.sAlign_robot_movebase:
                 self.Event = self.align_robot_movbase()   
+            elif self.State == self.state.sAlign_robot_CMDvel:
+                self.Event = self.align_robot_CMDvel()                 
             elif self.State == self.state.sRobot_reached:
-                self.Event = self.robot_reached()   
+                self.Event = self.robot_reached() 
+            elif self.State == self.state.sTurn_left_90:
+                self.Event = self.turn_left_90() 
+            elif self.State == self.state.sTurn_right_90:
+                self.Event = self.turn_right_90()      
+            elif self.State == self.state.sMove_to_centeraxis:
+                self.Event = self.move_to_centeraxis()                         
             # else:
             #     State = init()
 
@@ -428,14 +659,15 @@ class AligningWithMarker():
             if self.State == self.state.sInit and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit
             elif self.State == self.state.sInit and self.Event == self.event.eMarkerDetected:
-                self.State = self.state.sDecide_marker  
+                self.State = self.state.sDecide_marker 
+                self.face_towards_marker_no = 1 
                 self.TimeSliceCounter = 0
                 
 
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eMarkerNotDetected:
                 self.State = self.state.sInit       
             elif self.State == self.state.sDecide_marker and self.Event == self.event.eFollowingMarker:
-                self.State = self.state.sface_towards_marker      
+                self.State = self.state.sface_towards_marker    
                 self.TimeSliceCounter = 0
             
 
@@ -443,39 +675,60 @@ class AligningWithMarker():
                 self.State = self.state.sface_towards_marker
                 self.TimeSliceCounter = 0
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker1:
-                self.State = self.state.sCheck_alignment
+                self.State = self.state.sAlign_robot_movebase
                 self.TimeSliceCounter = 0
             elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker2:
+                self.State = self.state.sAlign_robot_CMDvel
+                self.TimeSliceCounter = 0
+            elif self.State == self.state.sface_towards_marker and self.Event == self.event.eFacedTowardsMaker3:
                 self.State = self.state.sRobot_reached
-                self.face_towards_marker2 = False
                 self.TimeSliceCounter = 0
 
-
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eTargetReached:
-                self.State = self.state.sMove_robot_to_1m
-                self.TimeSliceCounter = 0 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAlignUsingMoveBase:
+            elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eAlignUsingMoveBase:
                 self.State = self.state.sAlign_robot_movebase
-                self.TimeSliceCounter = 0 
-            elif self.State == self.state.sCheck_alignment and self.Event == self.event.eAngleNotFound:
-                self.State = self.state.sCheck_alignment
-                self.TimeSliceCounter = 0 
-
-
+                self.TimeSliceCounter = 0            
             elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eMoving:
                 self.State = self.state.sAlign_robot_movebase
             elif self.State == self.state.sAlign_robot_movebase and self.Event == self.event.eTargetReached:
                 self.State = self.state.sface_towards_marker
+                self.face_towards_marker_no = 2
                 self.TimeSliceCounter = 0            
 
 
+            elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eTurnRight:
+                self.State = self.state.sTurn_right_90
+            elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eTurnLeft:
+                self.State = self.state.sTurn_left_90
+            elif self.State == self.state.sAlign_robot_CMDvel and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_robot_to_1m
+                self.TimeSliceCounter = 0                               
+
+
+            elif self.State == self.state.sTurn_right_90 and self.Event == self.event.eMoving:
+                self.State = self.state.sTurn_right_90
+            elif self.State == self.state.sTurn_right_90 and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_to_centeraxis                
+
+
+            elif self.State == self.state.sTurn_left_90 and self.Event == self.event.eMoving:
+                self.State = self.state.sTurn_left_90
+            elif self.State == self.state.sTurn_left_90 and self.Event == self.event.eTargetReached:
+                self.State = self.state.sMove_to_centeraxis
+
+
+            elif self.State == self.state.sMove_to_centeraxis and self.Event == self.event.eStopped:
+                self.State = self.state.sface_towards_marker
+                self.face_towards_marker_no = 2
+                self.TimeSliceCounter = 0            
+
+            
 
             elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eMoving:
                 self.State = self.state.sMove_robot_to_1m
                 self.TimeSliceCounter = 0
             elif self.State == self.state.sMove_robot_to_1m and self.Event == self.event.eReached1m:
                 self.State = self.state.sface_towards_marker
-                self.face_towards_marker2 = True
+                self.face_towards_marker_no = 3
                 self.TimeSliceCounter = 0
             sleep(1)
 
