@@ -86,14 +86,42 @@ class LaserModel(object):
             if self.scan_data[i] == minVal:
                 index1 = i
 
+
         return(index1)
-    
+    def get_index_of_angle(self, angle):
+        pos = 0
+        actual_angle = 0
+        if self.angle_inc:
+            while actual_angle + self.angle_min < angle:
+                pos = pos + 1
+                actual_angle = pos * self.angle_inc
+            return pos
+        
+    def check_obstacle(self):
+        # get positions of -30 anf 30
+        min_angle = -30*math.pi/180
+        max_angle = 30*math.pi/180
+        obstacle = False
+        pos_max = 0
+        pos_min = 0
+        pos_min = self.get_index_of_angle(min_angle)
+        pos_max = self.get_index_of_angle(max_angle)
+        # print('\n pos min= ' + str(pos_min) + ' pos max=' + str(pos_max))
+
+        if self.scan_data and pos_max:
+            for i in range(pos_min, pos_max):
+                # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
+                if self.scan_data[i] < 0.7:
+                    obstacle = True
+            return obstacle
+ 
     # def check_obstacle(self):
     #     #-45 position
         
 
 
 ''' this class handles all robot movement related functions'''
+        
 class RobotMovement(object):
     def __init__(self):
         global vel
@@ -103,11 +131,19 @@ class RobotMovement(object):
         global scan
         laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
         laser.set_angle_inc(scan.angle_increment)
+        self.obstacle = laser.check_obstacle()
+
     def robot_forward(self):
-        vel.linear.x = 0.2
-        vel.angular.z =0
-        print('moving forward')
-        pub.publish(vel)
+        self.check_obstacle()
+        if self.obstacle == False:
+            vel.linear.x = 0.2
+            vel.angular.z =0
+            print('moving forward')
+            pub.publish(vel)
+        else:
+            self.robot_stop()
+            print('obstacle')
+        return self.obstacle
 
     def robot_stop(self):
         vel.linear.x = 0
@@ -394,10 +430,10 @@ class AligningWithMarker():
             return self.event.eReached1m
             
         elif actual_x > target_x:
-            move.robot_forward()
+            obstacle = move.robot_forward()
             return self.event.eMoving
         else:
-            move.robot_stop()
+            obstacle = move.robot_stop()
             return self.event.eStopped
 
 
@@ -598,11 +634,11 @@ class AligningWithMarker():
     def move_to_centeraxis(self):
         self.calculate_robot_wrt_marker()
         move = RobotMovement()
-        move.robot_forward()
+        obstacle = move.robot_forward()
         sleep(3)
-        move.robot_forward()
+        obstacle = move.robot_forward()
         sleep(3)
-        move.robot_stop()
+        obstacle  = move.robot_stop()
         return self.event.eStopped
 
     class event(Enum):
