@@ -7,7 +7,7 @@ import math
 from time import sleep
 
 scan = LaserScan()
-
+vel = Twist()
 # for tiago robot :-
 # header: 
 #   seq: 31
@@ -100,7 +100,7 @@ class LaserModel(object):
         if self.scan_data and pos_max:
             for i in range(pos_min, pos_max):
                 # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.5:
+                if self.scan_data[i] < 0.7:
                     obstacle = True
             return obstacle
 
@@ -117,12 +117,19 @@ class RobotMovement(object):
         global scan
         laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
         laser.set_angle_inc(scan.angle_increment)
+        self.obstacle = laser.check_obstacle()
 
     def robot_forward(self):
-        vel.linear.x = 0.2
-        vel.angular.z =0
-        print('moving forward')
-        pub.publish(vel)
+        self.check_obstacle()
+        if self.obstacle == False:
+            vel.linear.x = 0.2
+            vel.angular.z =0
+            print('moving forward')
+            pub.publish(vel)
+        else:
+            self.robot_stop()
+            print('obstacle')
+        return self.obstacle
 
     def robot_stop(self):
         vel.linear.x = 0
@@ -167,17 +174,20 @@ if __name__ == '__main__':
     rospy.Subscriber('/scan', LaserScan , scan_callback)
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('obstacle_detection')
+    pub = rospy.Publisher('servoing_cmd_vel', Twist)
     move = RobotMovement()
+    
 
     
     
 
     while not rospy.is_shutdown():
+        obstacle = move.robot_forward()
         # print('\n angle inc = ' + str(scan.angle_increment + ' angle_min ' + str(scan.angle_max) + ' angle mac = ' + str(scan.angle_min)))
     #     move.robot_forward()
-        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
-        laser.set_angle_inc(scan.angle_increment)
-        obstacle = laser.check_obstacle()
-        print('\n obstacle= ' + str(obstacle))
+        # laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
+        # laser.set_angle_inc(scan.angle_increment)
+        # obstacle = laser.check_obstacle()
+        # print('\n obstacle= ' + str(obstacle))
         sleep(1)
     rospy.spin()
