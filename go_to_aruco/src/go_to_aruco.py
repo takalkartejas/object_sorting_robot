@@ -15,6 +15,7 @@ import tf
 import tf2_ros
 from tf2_ros import TransformStamped
 import tf2_geometry_msgs
+from sensor_msgs.msg import LaserScan
 
 
 '''initialize all golbal variables here'''
@@ -31,8 +32,8 @@ angle = 2000
 
 ResetTSC = False
 
-
-
+global scan
+scan = LaserScan()
 
 ''' this class handels all laser related functions'''
 class LaserModel(object):
@@ -86,6 +87,11 @@ class LaserModel(object):
                 index1 = i
 
         return(index1)
+    
+    # def check_obstacle(self):
+    #     #-45 position
+        
+
 
 ''' this class handles all robot movement related functions'''
 class RobotMovement(object):
@@ -93,6 +99,10 @@ class RobotMovement(object):
         global vel
         global pub
 
+    def check_obstacle(self):
+        global scan
+        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
+        laser.set_angle_inc(scan.angle_increment)
     def robot_forward(self):
         vel.linear.x = 0.2
         vel.angular.z =0
@@ -150,7 +160,9 @@ def ar_pose_marker_callback(msg):
     global marker 
     marker = msg
     
-    
+def scan_callback(msg):
+    global scan
+    scan = msg
 
 
 class AligningWithMarker():
@@ -740,6 +752,7 @@ if __name__ == '__main__':
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
     rospy.Subscriber('/marker_angle', Float32 , marker_angle_callback)
+    rospy.Subscriber('/scan', LaserScan , scan_callback)
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('go_to_aruco')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
