@@ -14,6 +14,9 @@ dim_marker7.x = 0.0
 dim_marker7.y = 0.0
 dim_marker7.z = 0.0
 
+id_marker7 = String()
+id_marker7.data = 'marker7'
+
 pose_marker7 = PoseStamped()
 pose_marker7.pose.position.x = -0.2379
 pose_marker7.pose.position.y = -1.7634
@@ -37,6 +40,8 @@ dim_marker8.x = 0.0
 dim_marker8.y = 0.0
 dim_marker8.z = 0.0
 
+id_marker8 = String()
+id_marker8.data = 'marker8'
 
 pose_marker0 = PoseStamped()
 pose_marker0.pose.position.x = 0.2405
@@ -47,10 +52,15 @@ pose_marker0.pose.orientation.y = 0.6932
 pose_marker0.pose.orientation.z = 0.7156
 pose_marker0.pose.orientation.w = 0.0616
 
+
 dim_marker0 = Point32()
 dim_marker0.x = 0.09
 dim_marker0.y = 0.09
 dim_marker0.z = 0.2
+
+id_marker0 = String()
+id_marker0.data = 'chips_can'
+
 
 
 
@@ -59,7 +69,7 @@ def publish_grasping_goal():
     # Set the message goal to send.
     grasp_trigger_goal = GraspingPipelineTrigger()
     grasp_trigger_goal.target_object = 'chips_can' # This object should be in the object_id_list
-    grasp_trigger_goal.object_id_list = String['marker7', 'marker8', 'chips_can'] # Contains an array of std_msgs/String each string is the object id.
+    grasp_trigger_goal.object_id_list = String[id_marker7, id_marker8 , id_marker0] # Contains an array of std_msgs/String each string is the object id.
     grasp_trigger_goal.object_pose_list = PoseStamped[pose_marker7, pose_marker8, pose_marker0] # Array of poses corresponding to the object_id_list.
     grasp_trigger_goal.object_dim_list = Point32[dim_marker7, dim_marker8, dim_marker0] # Array type geometry_msgs/Point32 to store dimensions of objects.
     grasp_trigger_pub.publish(grasp_trigger_goal)
