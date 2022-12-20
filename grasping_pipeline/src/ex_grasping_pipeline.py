@@ -80,23 +80,22 @@ def rotate_90(marker_pose):
     return marker_pose
 
 
-pose_marker7 = rotate_90(pose_marker7)
-pose_marker8 = rotate_90(pose_marker8)
-pose_marker0 = rotate_90(pose_marker0)
+
 
 def publish_grasping_goal():
-
     # Set the message goal to send.
     grasp_trigger_goal = GraspingPipelineTrigger()
     grasp_trigger_goal.target_object = id_marker0.data # This object should be in the object_id_list
-    grasp_trigger_goal.object_id_list = String[id_marker7, id_marker8 , id_marker0] # Contains an array of std_msgs/String each string is the object id.
-    grasp_trigger_goal.object_pose_list = PoseStamped[pose_marker7, pose_marker8, pose_marker0] # Array of poses corresponding to the object_id_list.
-    grasp_trigger_goal.object_dim_list = Point32[dim_marker7, dim_marker8, dim_marker0] # Array type geometry_msgs/Point32 to store dimensions of objects.
+    grasp_trigger_goal.object_id_list = [id_marker7, id_marker8 , id_marker0] # Contains an array of std_msgs/String each string is the object id.
+    grasp_trigger_goal.object_pose_list = [pose_marker7, pose_marker8, pose_marker0] # Array of poses corresponding to the object_id_list.
+    grasp_trigger_goal.object_dim_list = [dim_marker7, dim_marker8, dim_marker0] # Array type geometry_msgs/Point32 to store dimensions of objects.
     grasp_trigger_pub.publish(grasp_trigger_goal)
+    print(grasp_trigger_goal.object_pose_list)
 
 
-
-
+def callback(feedback):
+    print(feedback)
+    print('bruh!')
 
 
 
@@ -110,10 +109,14 @@ if __name__ == '__main__':
     
     flexbe_goal = BehaviorExecutionActionGoal()
     flexbe_goal.goal.behavior_name = 'grasping_blackbox'
-    flexbe_client.send_goal(flexbe_goal.goal)
+    flexbe_client.send_goal(flexbe_goal.goal, feedback_cb = callback)
     # Creates a publisher for the topic /grasping_pipeline_goal
-    grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=10)
+    grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=3)
+    pose_marker7 = rotate_90(pose_marker7)
+    pose_marker8 = rotate_90(pose_marker8)
+    pose_marker0 = rotate_90(pose_marker0)
     publish_grasping_goal()
     
     print('bruh!')
-    flexbe_client.wait_for_result()
+    #flexbe_client.wait_for_result()
+    rospy.spin()
