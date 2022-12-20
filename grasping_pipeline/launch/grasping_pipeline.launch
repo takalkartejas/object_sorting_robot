@@ -1,0 +1,5 @@
+<launch>
+  <!-- My Package launch file -->
+  <node pkg="grasping_pipeline" type="ex_grasping_pipeline.py" name="ex_grasping_pipeline" output="screen">
+  </node>
+</launch>

@@ -1,0 +1,14 @@
+<?xml version="1.0" ?>
+<sdf version="1.4">
+  <model name="alvar_marker_8_cube">
+    <static>1</static>
+
+    <include name="front">
+      <uri>model://marker/alvar_marker_8</uri>
+      <pose>0 0 0   0 1.57 -1.57</pose>
+      <static>1</static>
+    </include>
+
+  </model>
+</sdf>
+<!-- pos = -2.28, 3.36, 0.68 -->
