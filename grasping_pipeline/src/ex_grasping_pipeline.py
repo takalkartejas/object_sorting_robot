@@ -1,0 +1,89 @@
+#!/usr/bin/env python
+import rospy
+import actionlib
+from flexbe_msgs.msg import BehaviorExecutionAction, BehaviorExecutionActionGoal, BehaviorExecutionActionFeedback
+from geometry_msgs.msg import PoseStamped, Point32
+from std_msgs.msg import String
+from grasping_pipeline_msgs.msg import GraspingPipelineTrigger
+from tf.transformations import euler_from_quaternion, quaternion_from_euler
+'''**************** global variables ***************'''
+
+
+dim_marker7 = Point32()
+dim_marker7.x = 0.0
+dim_marker7.y = 0.0
+dim_marker7.z = 0.0
+
+pose_marker7 = PoseStamped()
+pose_marker7.pose.position.x = -0.2379
+pose_marker7.pose.position.y = -1.7634
+pose_marker7.pose.position.z = 0.5629
+pose_marker7.pose.orientation.x = 0.317514
+pose_marker7.pose.orientation.y = 0.14698
+pose_marker7.pose.orientation.z = 0.84033
+pose_marker7.pose.orientation.w = 0.414
+
+pose_marker8 = PoseStamped()
+pose_marker8.pose.position.x = 0.5369
+pose_marker8.pose.position.y = -1.9357
+pose_marker8.pose.position.z = 0.5555
+pose_marker8.pose.orientation.x = 0.0773327
+pose_marker8.pose.orientation.y = 0.72696
+pose_marker8.pose.orientation.z = 0.67745
+pose_marker8.pose.orientation.w = 0.08132
+
+dim_marker8 = Point32()
+dim_marker8.x = 0.0
+dim_marker8.y = 0.0
+dim_marker8.z = 0.0
+
+
+pose_marker0 = PoseStamped()
+pose_marker0.pose.position.x = 0.2405
+pose_marker0.pose.position.y = -2.0123
+pose_marker0.pose.position.z = 0.773
+pose_marker0.pose.orientation.x = 0.05994
+pose_marker0.pose.orientation.y = 0.6932
+pose_marker0.pose.orientation.z = 0.7156
+pose_marker0.pose.orientation.w = 0.0616
+
+dim_marker0 = Point32()
+dim_marker0.x = 0.09
+dim_marker0.y = 0.09
+dim_marker0.z = 0.2
+
+
+
+def publish_grasping_goal():
+
+    # Set the message goal to send.
+    grasp_trigger_goal = GraspingPipelineTrigger()
+    grasp_trigger_goal.target_object = 'your_target_object' # This object should be in the object_id_list
+    grasp_trigger_goal.object_id_list = String['marker7', 'marker8', 'chips_can'] # Contains an array of std_msgs/String each string is the object id.
+    grasp_trigger_goal.object_pose_list = PoseStamped[pose_marker7, pose_marker8, pose_marker0] # Array of poses corresponding to the object_id_list.
+    grasp_trigger_goal.object_dim_list = Point32[dim_marker7, dim_marker8, dim_marker0] # Array type geometry_msgs/Point32 to store dimensions of objects.
+    grasp_trigger_pub.publish(grasp_trigger_goal)
+
+
+
+
+
+
+
+
+
+if __name__ == '__main__':
+    rospy.init_node('ex_grasping_pipeline')
+    flexbe_client = actionlib.SimpleActionClient('/flexbe/execute_behavior', BehaviorExecutionAction)
+    flexbe_client.wait_for_server()
+
+    
+    flexbe_goal = BehaviorExecutionActionGoal()
+    flexbe_goal.goal.behavior_name = 'grasping_blackbox'
+    flexbe_client.send_goal(flexbe_goal.goal)
+    # Creates a publisher for the topic /grasping_pipeline_goal
+    grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=10)
+    publish_grasping_goal()
+    
+    print('bruh!')
+    flexbe_client.wait_for_result()
