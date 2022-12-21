@@ -104,7 +104,6 @@ def publish_grasping_goal():
     grasp_trigger_goal.object_pose_list = [pose_marker7, pose_marker8, pose_marker0] # Array of poses corresponding to the object_id_list.
     grasp_trigger_goal.object_dim_list = [dim_marker7, dim_marker8, dim_marker0] # Array type geometry_msgs/Point32 to store dimensions of objects.
     grasp_trigger_pub.publish(grasp_trigger_goal)
-    print(grasp_trigger_goal.object_pose_list)
 
 
 
@@ -118,15 +117,16 @@ def update_marker_map_values():
         # then save all data of ar_marker_pose topic in the variables
             
             if marker.markers[i].id == 7:
-                pose_marker7 = marker.markers[i]
+                pose_marker7 = marker.markers[i].pose
                 pose_marker7 = rotate_90(pose_marker7)
             if marker.markers[i].id == 8:
-                pose_marker8 = marker.markers[i]  
-                pose_marker8 = rotate_90(pose_marker8)      
+                pose_marker8 = marker.markers[i].pose 
+                pose_marker8 = rotate_90(pose_marker8)   
+                  
             if marker.markers[i].id == 0:
-                pose_marker0 = marker.markers[i]
+                pose_marker0 = marker.markers[i].pose
                 pose_marker0 = rotate_90(pose_marker0)
-            print(pose_marker0)
+            print(pose_marker8.pose.position.x) 
 
 if __name__ == '__main__':
     rospy.init_node('ex_grasping_pipeline')
@@ -137,12 +137,15 @@ if __name__ == '__main__':
     flexbe_goal.goal.behavior_name = 'grasping_blackbox'
     flexbe_client.send_goal(flexbe_goal.goal, feedback_cb = feedback_callback)
     # Creates a publisher for the topic /grasping_pipeline_goal
-    grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=3)
+    grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=10)
  
-    while not rospy.is_shutdown():
+    while True:
         update_marker_map_values()
-        publish_grasping_goal()
-        sleep(0.1)
-    
+        if pose_marker0.pose.position.x != 0 and pose_marker7.pose.position.x != 0 and pose_marker8.pose.position.x != 0:
+            break
+        sleep(1)
+    print('here')
+    publish_grasping_goal()
+
     #flexbe_client.wait_for_result()
     rospy.spin()
