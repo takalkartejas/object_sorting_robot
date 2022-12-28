@@ -9,9 +9,10 @@ from tf.transformations import euler_from_quaternion, quaternion_from_euler
 from ar_track_alvar_msgs.msg import AlvarMarkers
 import numpy as np
 from time import sleep
+from flexbe_msgs.msg import BehaviorExecutionActionFeedback
 
 '''**************** global variables ***************'''
-
+feedback_flag = False
 marker = AlvarMarkers()
 
 dim_marker7 = Point32()
@@ -50,7 +51,7 @@ dim_marker8.z = 0.0
 id_marker8 = String()
 id_marker8.data = 'marker8'
 
-pose_marker0 = PoseStamped()
+pose_marker10 = PoseStamped()
 # pose_marker0.pose.position.x = 0.2405
 # pose_marker0.pose.position.y = -2.0123
 # pose_marker0.pose.position.z = 0.773
@@ -60,13 +61,13 @@ pose_marker0 = PoseStamped()
 # pose_marker0.pose.orientation.w = 0.0616
 
 
-dim_marker0 = Point32()
-dim_marker0.x = 0.09
-dim_marker0.y = 0.09
-dim_marker0.z = 0.2
+dim_marker10 = Point32()
+dim_marker10.x = 0.07
+dim_marker10.y = 0.07
+dim_marker10.z = 0.23
 
-id_marker0 = String()
-id_marker0.data = 'chips_can'
+id_marker10 = String()
+id_marker10.data = 'chips_can'
 
 def ar_pose_marker_callback(msg):
     global marker 
@@ -74,8 +75,10 @@ def ar_pose_marker_callback(msg):
 
 
 def feedback_callback(feedback):
+    global feedback_flag
     print(feedback)
-    print('bruh!')
+    feedback_flag = True
+    print('feedback')
 
 
 def rotate_90(marker_pose):
@@ -91,6 +94,7 @@ def rotate_90(marker_pose):
     marker_pose.pose.orientation.y = qut[1]
     marker_pose.pose.orientation.z = qut[2]
     marker_pose.pose.orientation.w = qut[3]
+    marker_pose.pose.position.x =  marker_pose.pose.position.x + 0.1
     return marker_pose
 
 
@@ -99,17 +103,17 @@ def rotate_90(marker_pose):
 def publish_grasping_goal():
     # Set the message goal to send.
     grasp_trigger_goal = GraspingPipelineTrigger()
-    grasp_trigger_goal.target_object = id_marker0.data # This object should be in the object_id_list
-    grasp_trigger_goal.object_id_list = [id_marker7, id_marker8 , id_marker0] # Contains an array of std_msgs/String each string is the object id.
-    grasp_trigger_goal.object_pose_list = [pose_marker7, pose_marker8, pose_marker0] # Array of poses corresponding to the object_id_list.
-    grasp_trigger_goal.object_dim_list = [dim_marker7, dim_marker8, dim_marker0] # Array type geometry_msgs/Point32 to store dimensions of objects.
+    grasp_trigger_goal.target_object = id_marker10.data # This object should be in the object_id_list
+    grasp_trigger_goal.object_id_list = [id_marker7, id_marker8 , id_marker10] # Contains an array of std_msgs/String each string is the object id.
+    grasp_trigger_goal.object_pose_list = [pose_marker7, pose_marker8, pose_marker10] # Array of poses corresponding to the object_id_list.
+    grasp_trigger_goal.object_dim_list = [dim_marker7, dim_marker8, dim_marker10] # Array type geometry_msgs/Point32 to store dimensions of objects.
     grasp_trigger_pub.publish(grasp_trigger_goal)
 
 
 
 
 def update_marker_map_values():
-    global marker, pose_marker0, pose_marker7, pose_marker8
+    global marker, pose_marker10, pose_marker7, pose_marker8
     
     if marker != 0:
         for i in range(np.size(marker.markers)):
@@ -123,29 +127,35 @@ def update_marker_map_values():
                 pose_marker8 = marker.markers[i].pose 
                 pose_marker8 = rotate_90(pose_marker8)   
                   
-            if marker.markers[i].id == 0:
-                pose_marker0 = marker.markers[i].pose
-                pose_marker0 = rotate_90(pose_marker0)
+            if marker.markers[i].id == 10:
+                pose_marker10 = marker.markers[i].pose
+                pose_marker10 = rotate_90(pose_marker10)
             print(pose_marker8.pose.position.x) 
 
 if __name__ == '__main__':
     rospy.init_node('ex_grasping_pipeline')
+    print('connecting to server . . .')
     flexbe_client = actionlib.SimpleActionClient('/flexbe/execute_behavior', BehaviorExecutionAction)
     flexbe_client.wait_for_server()
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
     flexbe_goal = BehaviorExecutionActionGoal()
     flexbe_goal.goal.behavior_name = 'grasping_blackbox'
-    flexbe_client.send_goal(flexbe_goal.goal, feedback_cb = feedback_callback)
-    # Creates a publisher for the topic /grasping_pipeline_goal
+    flexbe_client.send_goal(flexbe_goal.goal)
+    rospy.Subscriber('/flexbe/execute_behavior/feedback', BehaviorExecutionActionFeedback, feedback_callback )
+    counter = 0
+    while feedback_flag == False and counter < 20:
+        counter += 1
+        sleep(1)
     grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=10)
- 
-    while True:
+    print('connected to server')
+    while not rospy.is_shutdown():
         update_marker_map_values()
-        if pose_marker0.pose.position.x != 0 and pose_marker7.pose.position.x != 0 and pose_marker8.pose.position.x != 0:
+        if pose_marker10.pose.position.x != 0 and pose_marker7.pose.position.x != 0 and pose_marker8.pose.position.x != 0:
             break
         sleep(1)
-    print('here')
+    sleep(2)
+    print('sending goal')
     publish_grasping_goal()
 
-    #flexbe_client.wait_for_result()
+    flexbe_client.wait_for_result()
     rospy.spin()

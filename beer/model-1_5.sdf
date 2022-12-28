@@ -17,7 +17,7 @@
       <collision name='collision'>
         <geometry>
           <cylinder>
-            <radius>0.045000</radius>
+            <radius>0.040000</radius>
             <length>0.200000</length>
           </cylinder>
         </geometry>
@@ -26,7 +26,7 @@
       <visual name='visual'>
         <geometry>
           <cylinder>
-            <radius>0.045000</radius>
+            <radius>0.040000</radius>
             <length>0.200000</length>
           </cylinder>
         </geometry>
@@ -54,7 +54,7 @@
             <mass>0.1</mass>
         </inertial>
         <visual name="visual">
-            <pose>0 0.045 0 0 1.57 -1.57</pose>
+            <pose>0 0.04 0.0 0 1.57 -1.57</pose>
             <geometry>
             <box>
                 <size>0.05 0.05 0.001</size>
@@ -63,9 +63,9 @@
             </geometry>
             <material>
             <script>
-                <uri>model://alvar_marker_0/material/scripts</uri>
-                <uri>model://alvar_marker_0/material/textures</uri>
-                <name>alvar/alvar_marker_0</name>
+                <uri>model://alvar_marker_2/material/scripts</uri>
+                <uri>model://alvar_marker_2/material/textures</uri>
+                <name>alvar/alvar_marker_2</name>
             </script>
             </material>
         </visual>
