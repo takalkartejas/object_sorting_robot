@@ -1,5 +1,40 @@
-# Welcome to Tier 3!
+# Objects sorting robot
 
-Let's get serious! In this tier we will start using some of the fancy capabilites in ros.
 
-![](https://fbe-gitlab.hs-weingarten.de/mat-iki/amr-mat/raw/master/.img/tier3.png)
+## General description
+ 
+* The aim of this project is to create an algorithm for a tiago robot to pick up objects which are on table and put them in the respective bins. 
+* Aruco markers should be used to detect the objects and the bin.
+
+## Objectives
+1. Run tiago robot simulation and qr-code-reader package.
+2. Use the data from qr-code-reader package to write a program which drives the robot to marker
+3. Pick the object using grasping pipleine
+4. Drive to the bin
+5. Put the object in the bin
+6. Repeat the process
+
+## Project structure
+
+* The package go_to_aruco contains  a node called go_to_aruco which goes to the aruco marker whos no. is given and faces towards it.
+  
+<!-- ## Dependencies 
+* Ubuntu 20.04
+* ROS Noetic
+* Gazebo
+* Turtlebot3 Packages
+* Python 3.8.10
+* Python Packages: numpy, math, time -->
+
+# Elements:-
+* Package:- go_to_aruco
+   * Node :- go_to_aruco
+        1. This node is subscribed to the topics ar_pose_marker, amcl_pose, marker_angle and scan
+        2. This node publishes to the topic servoing_cmd_vel 
+        3. The node is a client to the 'move_base' action server
+
+
+ 
+
+
+
