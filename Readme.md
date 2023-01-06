@@ -33,6 +33,8 @@
         2. This node publishes to the topic servoing_cmd_vel 
         3. The node is a client to the 'move_base' action server
         4. The node uses finite starte machine to execute different behaviours which leads him to the goal
+        5. The FSM is as shown below
+        [go_to_aruco FSM](https://user-images.githubusercontent.com/67382565/210396826-e56ca9d9-501a-4320-88b5-6fa6e77c4f93.jpg)
 
 
 ### In project data
