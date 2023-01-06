@@ -94,7 +94,7 @@ def rotate_90(marker_pose):
     marker_pose.pose.orientation.y = qut[1]
     marker_pose.pose.orientation.z = qut[2]
     marker_pose.pose.orientation.w = qut[3]
-    marker_pose.pose.position.x =  marker_pose.pose.position.x + 0.1
+    marker_pose.pose.position.x =  marker_pose.pose.position.x*1.05487 + 0.00932
     return marker_pose
 
 

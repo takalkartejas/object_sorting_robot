@@ -35,6 +35,11 @@
         4. The node uses finite starte machine to execute different behaviours which leads him to the goal
 
 
+### In project data
+
+1. In case of simulation their is difference between the x found by qr_code_reader and real x  The relation is found out using linear regression  Xact = 1.05487*Xqr + 0.00932 
+
+
  
 
 
