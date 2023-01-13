@@ -12,7 +12,6 @@ services:
         QT_X11_NO_MITSHM: '1'
         NVIDIA_VISIBLE_DEVICES: all
         NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
-        build: "catkin build ex_ar_reader ex_moveit ex_pick_place && source devel/setup.bash"
     network_mode: host
     stdin_open: true
     # tty: true
@@ -25,7 +24,7 @@ services:
         - /home/tejas/catkin_ws/src/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
     #command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3 -y 4 -z 0.0 -R 0.0 -P 0.0 -Y -0.785" use_moveit_camera:=true 
     #command: tail -f /dev/null
-    command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco; source devel/setup.bash; roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3 -y 4 -z 0.0 -R 0.0 -P 0.0 -Y -0.785" use_moveit_camera:=true "
+    command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco; source devel/setup.bash; roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:=\"-x -3 -y 4 -z 0.0 -R 0.0 -P 0.0 -Y -0.785\" use_moveit_camera:=true "
     
   tiago-workspace:
     container_name: aamr-tiago-workspace
