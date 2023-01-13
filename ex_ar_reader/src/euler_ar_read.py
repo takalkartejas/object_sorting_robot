@@ -28,7 +28,10 @@ if __name__ == '__main__':
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
     
     while True:
+        # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
+        #so we use a buffer variable
         msg1 = msg
+        
         if msg1 != 0:
             for i in range(numpy.size(msg1.markers)):
                 marker_id = msg1.markers[i].id

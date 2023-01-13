@@ -257,7 +257,9 @@ class AligningWithMarker():
 
     def update_marker_map_values(self):
         global marker, robot_pose
-        
+        # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
+        #so we use a buffer variable
+        marker1 = marker
         if marker != 0:
             
             for i in range(np.size(marker.markers)):
