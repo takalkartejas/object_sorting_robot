@@ -28,16 +28,17 @@ if __name__ == '__main__':
     rospy.Subscriber('/ar_pose_marker', AlvarMarkers, callback)
     
     while True:
-        if msg != 0:
-            for i in range(numpy.size(msg.markers)):
-                marker_id = msg.markers[i].id
-                x = msg.markers[i].pose.pose.position.x
-                y = msg.markers[i].pose.pose.position.y
-                z = msg.markers[i].pose.pose.position.z
-                qx = msg.markers[i].pose.pose.orientation.x             
-                qy = msg.markers[i].pose.pose.orientation.y
-                qz = msg.markers[i].pose.pose.orientation.z
-                qw = msg.markers[i].pose.pose.orientation.w
+        msg1 = msg
+        if msg1 != 0:
+            for i in range(numpy.size(msg1.markers)):
+                marker_id = msg1.markers[i].id
+                x = msg1.markers[i].pose.pose.position.x
+                y = msg1.markers[i].pose.pose.position.y
+                z = msg1.markers[i].pose.pose.position.z
+                qx = msg1.markers[i].pose.pose.orientation.x             
+                qy = msg1.markers[i].pose.pose.orientation.y
+                qz = msg1.markers[i].pose.pose.orientation.z
+                qw = msg1.markers[i].pose.pose.orientation.w
                 #print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
                 #+ str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
                 #+ str(qw))
