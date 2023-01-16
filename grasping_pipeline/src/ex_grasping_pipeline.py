@@ -69,6 +69,17 @@ dim_marker10.z = 0.23
 id_marker10 = String()
 id_marker10.data = 'chips_can'
 
+
+dim_marker2 = Point32()
+dim_marker2.x = 0.065
+dim_marker2.y = 0.065
+dim_marker2.z = 0.245
+
+id_marker2 = String()
+id_marker2.data = 'marker2'
+
+pose_marker2 = PoseStamped()
+
 def ar_pose_marker_callback(msg):
     global marker 
     marker = msg
@@ -83,7 +94,7 @@ def feedback_callback(feedback):
 
 def rotate_90(marker_pose):
     marker_pose.header.frame_id = 'base_footprint'
-    marker_pose.pose.position.x += 0.09/2 # Setting marker pose to the center of the object.
+    marker_pose.pose.position.x += 0.075/2 # Setting marker pose to the center of the object.
     orientation_q = marker_pose.pose.orientation
     orientation_list = [orientation_q.x, orientation_q.y, orientation_q.z, orientation_q.w]
     (roll, pitch, yaw) = euler_from_quaternion (orientation_list)
@@ -94,7 +105,7 @@ def rotate_90(marker_pose):
     marker_pose.pose.orientation.y = qut[1]
     marker_pose.pose.orientation.z = qut[2]
     marker_pose.pose.orientation.w = qut[3]
-    marker_pose.pose.position.x =  marker_pose.pose.position.x*1.05487 + 0.00932
+    #marker_pose.pose.position.x =  marker_pose.pose.position.x*1.05487 + 0.00932
     return marker_pose
 
 
@@ -102,18 +113,19 @@ def rotate_90(marker_pose):
 
 def publish_grasping_goal():
     # Set the message goal to send.
+    
     grasp_trigger_goal = GraspingPipelineTrigger()
-    grasp_trigger_goal.target_object = id_marker10.data # This object should be in the object_id_list
-    grasp_trigger_goal.object_id_list = [id_marker7, id_marker8 , id_marker10] # Contains an array of std_msgs/String each string is the object id.
-    grasp_trigger_goal.object_pose_list = [pose_marker7, pose_marker8, pose_marker10] # Array of poses corresponding to the object_id_list.
-    grasp_trigger_goal.object_dim_list = [dim_marker7, dim_marker8, dim_marker10] # Array type geometry_msgs/Point32 to store dimensions of objects.
+    grasp_trigger_goal.target_object = id_marker2.data # This object should be in the object_id_list
+    grasp_trigger_goal.object_id_list = [id_marker7, id_marker8 , id_marker2] # Contains an array of std_msgs/String each string is the object id.
+    grasp_trigger_goal.object_pose_list = [pose_marker7, pose_marker8, pose_marker2] # Array of poses corresponding to the object_id_list.
+    grasp_trigger_goal.object_dim_list = [dim_marker7, dim_marker8, dim_marker2] # Array type geometry_msgs/Point32 to store dimensions of objects.
     grasp_trigger_pub.publish(grasp_trigger_goal)
 
 
 
 
 def update_marker_map_values():
-    global marker, pose_marker10, pose_marker7, pose_marker8
+    global marker, pose_marker10, pose_marker7, pose_marker8, pose_marker2
     
     if marker != 0:
         for i in range(np.size(marker.markers)):
@@ -130,6 +142,11 @@ def update_marker_map_values():
             if marker.markers[i].id == 10:
                 pose_marker10 = marker.markers[i].pose
                 pose_marker10 = rotate_90(pose_marker10)
+
+            if marker.markers[i].id == 2:
+                pose_marker2 = marker.markers[i].pose
+                pose_marker2 = rotate_90(pose_marker2)
+
             print(pose_marker8.pose.position.x) 
 
 if __name__ == '__main__':
@@ -150,7 +167,7 @@ if __name__ == '__main__':
     print('connected to server')
     while not rospy.is_shutdown():
         update_marker_map_values()
-        if pose_marker10.pose.position.x != 0 and pose_marker7.pose.position.x != 0 and pose_marker8.pose.position.x != 0:
+        if pose_marker2.pose.position.x != 0 and pose_marker7.pose.position.x != 0 and pose_marker8.pose.position.x != 0:
             break
         sleep(1)
     sleep(2)

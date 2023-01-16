@@ -260,22 +260,22 @@ class AligningWithMarker():
         # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
         #so we use a buffer variable
         marker1 = marker
-        if marker != 0:
+        if marker1 != 0:
             
             for i in range(np.size(marker.markers)):
             # The position of id_ may shift so always verify if the pos matches with required id and 
             # then save all data of ar_marker_pose topic in the variables
                 
-                if marker.markers[i].id == self.id_:
-                    self.marker_id = marker.markers[i].id
-                    self.marker_map.x = marker.markers[i].pose.pose.position.x
-                    self.marker_map.y = marker.markers[i].pose.pose.position.y
-                    self.marker_map.z = marker.markers[i].pose.pose.position.z
-                    self.marker_map.qx = marker.markers[i].pose.pose.orientation.x             
-                    self.marker_map.qy = marker.markers[i].pose.pose.orientation.y
-                    self.marker_map.qz = marker.markers[i].pose.pose.orientation.z
-                    self.marker_map.qw = marker.markers[i].pose.pose.orientation.w  
-                    self.obj_pose = marker.markers[i].pose # this variable is passed to update_marker_base_values
+                if marker1.markers[i].id == self.id_:
+                    self.marker_id = marker1.markers[i].id
+                    self.marker_map.x = marker1.markers[i].pose.pose.position.x
+                    self.marker_map.y = marker1.markers[i].pose.pose.position.y
+                    self.marker_map.z = marker1.markers[i].pose.pose.position.z
+                    self.marker_map.qx = marker1.markers[i].pose.pose.orientation.x             
+                    self.marker_map.qy = marker1.markers[i].pose.pose.orientation.y
+                    self.marker_map.qz = marker1.markers[i].pose.pose.orientation.z
+                    self.marker_map.qw = marker1.markers[i].pose.pose.orientation.w  
+                    self.obj_pose = marker1.markers[i].pose # this variable is passed to update_marker_base_values
                     # print('ob-Pose= ' + str(self.obj_pose))
                 sleep(0.1)
          
