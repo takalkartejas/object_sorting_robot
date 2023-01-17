@@ -246,8 +246,8 @@ class LookAround():
 
     def init(self):
         global marker
-        print('hello')
-        return self.event.eNone
+        print('initializing')
+        return self.event.eTargetReached
 
                     
 
@@ -363,34 +363,50 @@ class LookAround():
         state_result = client.get_state()
 
 
-   
+    def scan_markers(self):
+        print('scanning')
+        return(self.event.eNone)
 
     def robot_reached(self):
         return self.event.eTargetReached
 
 
-   
+    def assign_function_to_state(self,function, state):
+        if self.State == state:        
+            self.Event = function()
+
+    def state_transition(self,PrevState, event, NextState):
+        if self.State == PrevState and self.Event == event:
+            self.State = NextState
 
     class event(Enum):
         eNone = 0
-
+        eTargetReached = 1
 
     class state(Enum):
         sInit = 0
-
-    def state_machine(self):
+        sScanMarkers = 1
+        
+    def state_machine(self):    
         while(True):
             self.TimeSliceCounter += 1
-            
-            if self.State == self.state.sInit:        
-                self.Event = self.init()
+
+            #connect funtions and states here
+            '''assign_function_to_state(funtion, state)'''
+            self.assign_function_to_state(self.init, self.state.sInit)
+            self.assign_function_to_state(self.scan_markers, self.state.sInit)
                        
-
+            #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
-            #state transitions
-            if self.State == self.state.sInit and self.Event == self.event.eNone:
-                self.State = self.state.sInit
+          
+            #define state transitions here
+            '''state_transition(self,PrevState, event, NextState):'''
+            #sinit
+            self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sScanMarkers)
 
+            #sScanMarkers
+            self.state_transition(self.state.sScanMarkers, self.event.eNone, self.state.sScanMarkers)
 
             sleep(1)
 
