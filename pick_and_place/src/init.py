@@ -151,8 +151,9 @@ class RobotMovement(object):
         print('stopping')
         pub.publish(vel)
 
-    def robot_turn_left(self):
-        vel.angular.z = 0.2
+    def robot_turn_left(self, z):
+        print(z)
+        vel.angular.z = z
         vel.linear.x = 0
         print('turning left')
         pub.publish(vel)
@@ -254,7 +255,20 @@ class LookAround():
         print('initializing')
         return self.event.eTargetReached
 
-                    
+    def update_all_markers(self):
+        global marker
+        marker1 = marker  
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+
+                    id = marker1.markers[i].id 
+                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
+                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
+                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
+                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
+                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
+                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
+                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
 
     def update_marker_map_values(self):
         global marker, robot_pose
@@ -369,8 +383,13 @@ class LookAround():
 
 
     def scan_markers(self):
-        print('marker pose=' + str(self.markers_pose[2].x))
+        # print('marker pose=' + str(self.markers_pose[2].x))
+        move = RobotMovement()
+        move.robot_turn_left(0.2)
+        self.update_all_markers()
         return(self.event.eNone)
+        
+
 
     def robot_reached(self):
         return self.event.eTargetReached
@@ -394,7 +413,7 @@ class LookAround():
         sScanMarkers = 1
         
     def state_machine(self):    
-        while(True):
+        while not rospy.is_shutdown():
             self.TimeSliceCounter += 1
 
             #connect funtions and states here
