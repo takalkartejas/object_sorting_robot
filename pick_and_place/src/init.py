@@ -238,13 +238,16 @@ class LookAround():
             qy = 0
             qz = 0
             qw = 0
-        self.markers_pose = [pose()]
+
+        #use this array to store all positions of markers
+        self.markers_pose = [None]*20
+    
         # a_b = position of a wrt b
         self.marker_map = pose()
         self.marker_base = pose()
         self.robot_map = pose()
         self.robot_marker = pose()
-            
+        
 
     def init(self):
         global marker
@@ -366,7 +369,7 @@ class LookAround():
 
 
     def scan_markers(self):
-        print('scanning')
+        print('marker pose=' + str(self.markers_pose[2].x))
         return(self.event.eNone)
 
     def robot_reached(self):
