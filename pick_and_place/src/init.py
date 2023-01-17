@@ -224,6 +224,8 @@ class LookAround():
         #marker
         self.marker_id = 0
 
+        #assign flag for fsm
+        self.assign = True
         #To know what state has called face_towards_marker
         self.face_towards_marker_no = 0
         self.obj_pose = 0
@@ -236,7 +238,7 @@ class LookAround():
             qy = 0
             qz = 0
             qw = 0
-        
+        self.markers_pose = [pose()]
         # a_b = position of a wrt b
         self.marker_map = pose()
         self.marker_base = pose()
@@ -372,8 +374,9 @@ class LookAround():
 
 
     def assign_function_to_state(self,function, state):
-        if self.State == state:        
+        if self.State == state and self.assign == True:        
             self.Event = function()
+            self.assign =False
 
     def state_transition(self,PrevState, event, NextState):
         if self.State == PrevState and self.Event == event:
@@ -393,8 +396,11 @@ class LookAround():
 
             #connect funtions and states here
             '''assign_function_to_state(funtion, state)'''
+            #the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop
+            self.assign = True
             self.assign_function_to_state(self.init, self.state.sInit)
-            self.assign_function_to_state(self.scan_markers, self.state.sInit)
+            self.assign_function_to_state(self.scan_markers, self.state.sScanMarkers)
                        
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
