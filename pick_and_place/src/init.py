@@ -25,12 +25,16 @@ marker = 0
 vel = Twist()
 
 #all data from amcl_pose topic
-robot_pose = 0
+robot_pose = PoseWithCovarianceStamped()
 
 # angle from marker_angle
 angle = 2000
 
-ResetTSC = False
+#A flag to start and stop updating marker_pose values continously by the callback
+auto_marker_pose_update = False
+
+
+
 
 global scan
 scan = LaserScan()
@@ -152,7 +156,6 @@ class RobotMovement(object):
         pub.publish(vel)
 
     def robot_turn_left(self, z):
-        print(z)
         vel.angular.z = z
         vel.linear.x = 0
         print('turning left')
@@ -194,8 +197,10 @@ def amcl_pose_callback(Pose):
     
 #callback function for ar_pose_marker topic
 def ar_pose_marker_callback(msg):
-    global marker 
+    global marker, look, auto_marker_pose_update
     marker = msg
+    if auto_marker_pose_update == True:
+        look.update_all_markers()
     
 def scan_callback(msg):
     global scan
@@ -230,6 +235,8 @@ class LookAround():
         #To know what state has called face_towards_marker
         self.face_towards_marker_no = 0
         self.obj_pose = 0
+
+        self.target_angle = 0 
         self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
         class pose():
             x = 0
@@ -296,6 +303,7 @@ class LookAround():
          
 
     def update_marker_base_values(self):
+
         self.update_marker_map_values()
         if self.obj_pose == 0:
             sleep(0.1)
@@ -332,6 +340,13 @@ class LookAround():
             self.marker_base.qw = obj_pose.pose.orientation.w
             print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
 
+    def fast_update_robot_map_values(self):
+        global robot_pose
+        self.robot_map.x = robot_pose.pose.pose.position.x
+        self.robot_map.y = robot_pose.pose.pose.position.y
+        self.robot_map.z = robot_pose.pose.pose.position.z
+        self.robot_map.qz = robot_pose.pose.pose.orientation.z
+        self.robot_map.qw = robot_pose.pose.pose.orientation.w
 
     def update_robot_map_values(self):
         self.robot_robot.pose.position.x = 0
@@ -367,7 +382,29 @@ class LookAround():
         # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
 
     #user will decide which marker to follow amongst all identified markers
-        
+
+    def calculate_robot_angle(self):
+        self.fast_update_robot_map_values()
+        #euler angle formula for ez
+        self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
+        self.robot_map_angle = math.degrees(self.robot_map_angle)
+        # we get angles from -90 to +90
+        # we need to check in which quadrant the angle lies to give it a value between 0 to 360
+        # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
+        if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
+            self.robot_map_angle = self.robot_map_angle
+
+        # 2nd quadrant = -90 to 0 ; qz = 0.7071068 to 1 ; actual range = 90 to 180
+        elif -90.0 < self.robot_map_angle < 0.0 and 0.7071068 < self.robot_map.qz < 1.0:
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 90.0 
+
+        # 3rd quadrant = 0 to 90 ; qz = else ; actual range = 180 to 270
+        elif 0.0 < self.robot_map_angle < 90.0:
+            self.robot_map_angle = self.robot_map_angle + 180.0
+
+        # 4th quadrant = else ; actual range = 270 to 360
+        else: 
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
         global client
@@ -384,10 +421,12 @@ class LookAround():
 
     def scan_markers(self):
         # print('marker pose=' + str(self.markers_pose[2].x))
-        move = RobotMovement()
-        move.robot_turn_left(0.2)
-        self.update_all_markers()
-        return(self.event.eNone)
+        
+        self.calculate_robot_angle()
+        self.target_angle = self.robot_map_angle
+        
+        
+        return(self.event.eTurn360)
         
 
 
@@ -404,26 +443,48 @@ class LookAround():
         if self.State == PrevState and self.Event == event:
             self.State = NextState
 
+    def turn_360(self):
+         # assign the target_angle in the function calling this function
+        self.calculate_robot_angle()
+        print(self.robot_map_angle)
+        target_angle = self.target_angle 
+        move = RobotMovement()
+        move.robot_turn_left(0.6)
+        rospy.sleep(0.2)
+        if self.robot_map_angle - 15 < target_angle < self.robot_map_angle -1:
+            return self.event.eTargetReached
+        else:
+            return self.event.eMoving
+
+    def print_marker(id):
+        # id=2000 indicates print them all
+        if id == 2000:
+
+
     class event(Enum):
         eNone = 0
         eTargetReached = 1
+        eTurn360 = 2
+        eMoving = 3
 
     class state(Enum):
         sInit = 0
         sScanMarkers = 1
-        
+        sTurn360 = 2
     def state_machine(self):    
         while not rospy.is_shutdown():
             self.TimeSliceCounter += 1
 
             #connect funtions and states here
-            '''assign_function_to_state(funtion, state)'''
+            
             #the assign flag will be set to false once any one assign statement has been executed ...
             # to avoid repition of assignment in one loop
             self.assign = True
+        
+            '''assign_function_to_state(funtion, state)'''
             self.assign_function_to_state(self.init, self.state.sInit)
             self.assign_function_to_state(self.scan_markers, self.state.sScanMarkers)
-                       
+            self.assign_function_to_state(self.turn_360, self.state.sTurn360)           
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -435,10 +496,12 @@ class LookAround():
 
             #sScanMarkers
             self.state_transition(self.state.sScanMarkers, self.event.eNone, self.state.sScanMarkers)
+            self.state_transition(self.state.sScanMarkers, self.event.eTurn360, self.state.sTurn360)
+            
 
+            #sTurn360
+            self.state_transition(self.state.sTurn360, self.event.eMoving, self.state.sTurn360)
             sleep(1)
-
-
 if __name__ == '__main__':
     
 
@@ -451,7 +514,9 @@ if __name__ == '__main__':
     rospy.init_node('look_around')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
 
-    look = LookAround()
+    
+    # an instance of lookaround class
+    look = LookAround()    
     look.state_machine()
     
     rospy.spin()
