@@ -247,15 +247,15 @@ class LookAround():
             qz = 0
             qw = 0
 
-        #use this array to store all positions of markers
-        self.markers_pose = [None]*20
-    
         # a_b = position of a wrt b
         self.marker_map = pose()
         self.marker_base = pose()
         self.robot_map = pose()
         self.robot_marker = pose()
-        
+
+        #use this array to store all positions of markers
+        self.blank_pose = pose()
+        self.markers_pose = [None]*20
 
     def init(self):
         global marker
@@ -269,14 +269,14 @@ class LookAround():
             for i in range(np.size(marker.markers)):    
 
                     id = marker1.markers[i].id 
-                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
-                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
-                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
-                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
-                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
-                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
-                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
-
+                    self.blank_pose.x = marker1.markers[i].pose.pose.position.x
+                    self.blank_pose.y = marker1.markers[i].pose.pose.position.y
+                    self.blank_pose.z = marker1.markers[i].pose.pose.position.z
+                    self.blank_pose.qx = marker1.markers[i].pose.pose.orientation.x             
+                    self.blank_pose.qy = marker1.markers[i].pose.pose.orientation.y
+                    self.blank_pose.qz = marker1.markers[i].pose.pose.orientation.z
+                    self.blank_pose.qw = marker1.markers[i].pose.pose.orientation.w               
+                    self.markers_pose[id] = self.blank_pose
     def update_marker_map_values(self):
         global marker, robot_pose
         # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
@@ -421,7 +421,8 @@ class LookAround():
 
     def scan_markers(self):
         # print('marker pose=' + str(self.markers_pose[2].x))
-        
+        global auto_marker_pose_update
+        auto_marker_pose_update = True
         self.calculate_robot_angle()
         self.target_angle = self.robot_map_angle
         
@@ -446,7 +447,7 @@ class LookAround():
     def turn_360(self):
          # assign the target_angle in the function calling this function
         self.calculate_robot_angle()
-        print(self.robot_map_angle)
+        self.print_marker(8)
         target_angle = self.target_angle 
         move = RobotMovement()
         move.robot_turn_left(0.6)
@@ -456,10 +457,40 @@ class LookAround():
         else:
             return self.event.eMoving
 
-    def print_marker(id):
+    def print_marker(self, id):
         # id=2000 indicates print them all
         if id == 2000:
-
+            
+            for i in range(np.size(self.markers_pose)):
+                if self.markers_pose[i] != None:
+                    marker_id = i
+                    x = self.markers_pose[i].x
+                    y = self.markers_pose[i].y
+                    z = self.markers_pose[i].z
+                    qx = self.markers_pose[i].qx
+                    qy = self.markers_pose[i].qy
+                    qz = self.markers_pose[i].qz
+                    qw = self.markers_pose[i].qw
+                    print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
+                    + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
+                    + str(qw))
+        else:
+            for i in range(np.size(self.markers_pose)):
+                if id  == i:
+                    if self.markers_pose[i] != None:
+                        marker_id = i
+                        x = self.markers_pose[i].x
+                        y = self.markers_pose[i].y
+                        z = self.markers_pose[i].z
+                        qx = self.markers_pose[i].qx
+                        qy = self.markers_pose[i].qy
+                        qz = self.markers_pose[i].qz
+                        qw = self.markers_pose[i].qw
+                        print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
+                        + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
+                        + str(qw))
+                    else:
+                        print('None')
 
     class event(Enum):
         eNone = 0

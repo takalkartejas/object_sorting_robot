@@ -1,36 +1,9 @@
 version: '2.4'
 services:
-  # tiago-base:
-  #   container_name: aamr-tiago-sim
-  #   image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
-  #  # runtime: nvidia
-  #   environment:
-  #       ROS_IP: $ROS_IP
-  #       ROS_HOSTNAME: $ROS_HOSTNAME
-  #       ROS_MASTER_URI: $ROS_MASTER_URI
-  #       DISPLAY: $DISPLAY
-  #       QT_X11_NO_MITSHM: '1'
-  #       NVIDIA_VISIBLE_DEVICES: all
-  #       NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
-        
-  #   network_mode: host
-  #   stdin_open: true
-  #   # tty: true
-  #   privileged: true
-  #   volumes:
-  #       - /tmp/.X11-unix:/tmp/.X11-unix
-  #       - $HOME/.Xauthority:/root/.Xauthority
-  #       - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
-  #       - /home/tejas/catkin_ws/src/aamr/tt-213268_tier4:/root/catkin_ws/src/tier4
-  #       - /home/tejas/catkin_ws/src/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
-  #   #command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3 -y 4 -z 0.0 -R 0.0 -P 0.0 -Y -0.785" use_moveit_camera:=true 
-  #   #command: tail -f /dev/null
-  #   command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco; source devel/setup.bash; roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:=\"-x -3 -y 5 -z 0.0 -R 0.0 -P 0.0 -Y -1.2 \" use_moveit_camera:=true "
-    
-  tiago-workspace:
-    container_name: aamr-tiago-workspace
+  tiago-base:
+    container_name: aamr-tiago-sim
     image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
-    #runtime: nvidia
+   # runtime: nvidia
     environment:
         ROS_IP: $ROS_IP
         ROS_HOSTNAME: $ROS_HOSTNAME
@@ -39,14 +12,41 @@ services:
         QT_X11_NO_MITSHM: '1'
         NVIDIA_VISIBLE_DEVICES: all
         NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
+        
     network_mode: host
     stdin_open: true
+    # tty: true
     privileged: true
     volumes:
         - /tmp/.X11-unix:/tmp/.X11-unix
-        - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
         - $HOME/.Xauthority:/root/.Xauthority
-    command: tail -f /dev/null 
+        - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
+        - /home/tejas/catkin_ws/src/aamr/tt-213268_tier4:/root/catkin_ws/src/tier4
+        - /home/tejas/catkin_ws/src/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
+    #command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3 -y 4 -z 0.0 -R 0.0 -P 0.0 -Y -0.785" use_moveit_camera:=true 
+    #command: tail -f /dev/null
+    command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco pick_and_place; source devel/setup.bash; roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:=\"-x -3 -y 5 -z 0.0 -R 0.0 -P 0.0 -Y -1.2 \" use_moveit_camera:=true "
+    
+  # tiago-workspace:
+  #   container_name: aamr-tiago-workspace
+  #   image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
+  #   #runtime: nvidia
+  #   environment:
+  #       ROS_IP: $ROS_IP
+  #       ROS_HOSTNAME: $ROS_HOSTNAME
+  #       ROS_MASTER_URI: $ROS_MASTER_URI
+  #       DISPLAY: $DISPLAY
+  #       QT_X11_NO_MITSHM: '1'
+  #       NVIDIA_VISIBLE_DEVICES: all
+  #       NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
+  #   network_mode: host
+  #   stdin_open: true
+  #   privileged: true
+  #   volumes:
+  #       - /tmp/.X11-unix:/tmp/.X11-unix
+  #       - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
+  #       - $HOME/.Xauthority:/root/.Xauthority
+  #   command: tail -f /dev/null 
 
   qr-code-reader:
     container_name: qr-code-reader
@@ -60,4 +60,4 @@ services:
     network_mode: host
     restart: "unless-stopped"
     tty: true
-    command: roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/base_footprint marker_size:=5.5 max_new_marker_error:=0.08 max_track_error:=0.02
+    command: roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/map marker_size:=4.0 max_new_marker_error:=0.08 max_track_error:=0.02
