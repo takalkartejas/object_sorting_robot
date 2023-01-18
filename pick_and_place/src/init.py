@@ -7,6 +7,7 @@ from ar_track_alvar_msgs.msg import AlvarMarkers
 from geometry_msgs.msg import Twist
 from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
 import actionlib
 import math
 from std_msgs.msg import Float32
@@ -430,7 +431,6 @@ class LookAround():
         return(self.event.eTurn360)
         
 
-
     def robot_reached(self):
         return self.event.eTargetReached
 
@@ -447,13 +447,12 @@ class LookAround():
     def turn_360(self):
          # assign the target_angle in the function calling this function
         self.calculate_robot_angle()
-        self.print_marker(8)
         target_angle = self.target_angle 
         move = RobotMovement()
         move.robot_turn_left(0.6)
         rospy.sleep(0.2)
-        if self.robot_map_angle - 15 < target_angle < self.robot_map_angle -1:
-            return self.event.eTargetReached
+        if self.robot_map_angle - 20 < target_angle < self.robot_map_angle -1:
+            return self.event.eLookDown
         else:
             return self.event.eMoving
 
@@ -491,17 +490,32 @@ class LookAround():
                         + str(qw))
                     else:
                         print('None')
+    
+    def look_down(self):
+        global pub_point_head, goal_point_head
+        
+        goal_point_head.goal.target.point.x = 1
+        goal_point_head.goal.target.point.y = 0.0 
+        goal_point_head.goal.target.point.z = 1.2
+        goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
+        goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        print(goal_point_head)
+        pub_point_head.publish(goal_point_head)
+        return self.event.eMoving
+
 
     class event(Enum):
         eNone = 0
         eTargetReached = 1
         eTurn360 = 2
         eMoving = 3
+        eLookDown = 4
 
     class state(Enum):
         sInit = 0
         sScanMarkers = 1
         sTurn360 = 2
+        sLookDown = 3
     def state_machine(self):    
         while not rospy.is_shutdown():
             self.TimeSliceCounter += 1
@@ -516,6 +530,7 @@ class LookAround():
             self.assign_function_to_state(self.init, self.state.sInit)
             self.assign_function_to_state(self.scan_markers, self.state.sScanMarkers)
             self.assign_function_to_state(self.turn_360, self.state.sTurn360)           
+            self.assign_function_to_state(self.look_down, self.state.sLookDown)   
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -532,7 +547,14 @@ class LookAround():
 
             #sTurn360
             self.state_transition(self.state.sTurn360, self.event.eMoving, self.state.sTurn360)
+            self.state_transition(self.state.sTurn360, self.event.eLookDown, self.state.sLookDown)
+
+            #sLookDown
+            self.state_transition(self.state.sLookDown, self.event.eMoving, self.state.sLookDown)
+            
+
             sleep(1)
+
 if __name__ == '__main__':
     
 
@@ -544,10 +566,11 @@ if __name__ == '__main__':
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('look_around')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
-
+    pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal)
+    goal_point_head = PointHeadActionGoal()
     
     # an instance of lookaround class
     look = LookAround()    
     look.state_machine()
-    
+
     rospy.spin()
