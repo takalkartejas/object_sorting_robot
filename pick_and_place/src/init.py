@@ -530,9 +530,7 @@ class LookAround():
 
 
 
-    '''
-    State machine funtions  
-    '''
+class StateMachine():
 
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
@@ -599,6 +597,7 @@ class LookAround():
             
 
             sleep(1)
+
 
 if __name__ == '__main__':
     
