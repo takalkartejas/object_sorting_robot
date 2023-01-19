@@ -419,6 +419,8 @@ class LookAround():
         client.wait_for_server()
         state_result = client.get_state()
 
+    def robot_reached(self):
+        return self.event.eTargetReached
 
     def scan_markers(self):
         # print('marker pose=' + str(self.markers_pose[2].x))
@@ -427,23 +429,8 @@ class LookAround():
         self.calculate_robot_angle()
         self.target_angle = self.robot_map_angle
         
-        
         return(self.event.eTurn360)
         
-
-    def robot_reached(self):
-        return self.event.eTargetReached
-
-
-    def assign_function_to_state(self,function, state):
-        if self.State == state and self.assign == True:        
-            self.Event = function()
-            self.assign =False
-
-    def state_transition(self,PrevState, event, NextState):
-        if self.State == PrevState and self.Event == event:
-            self.State = NextState
-
     def turn_360(self):
          # assign the target_angle in the function calling this function
         self.calculate_robot_angle()
@@ -521,6 +508,14 @@ class LookAround():
         pub_point_head.publish(goal_point_head)
         return self.event.eMoving
 
+    def assign_function_to_state(self,function, state):
+        if self.State == state and self.assign == True:        
+            self.Event = function()
+            self.assign =False
+
+    def state_transition(self,PrevState, event, NextState):
+        if self.State == PrevState and self.Event == event:
+            self.State = NextState
 
     class event(Enum):
         eNone = 0
