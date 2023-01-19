@@ -40,7 +40,7 @@ auto_marker_pose_update = False
 global scan
 scan = LaserScan()
 
-''' this class handels all laser related functions'''
+'''................................. this class handles all laser related functions ............................'''
 class LaserModel(object):
 
     def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
@@ -125,7 +125,7 @@ class LaserModel(object):
         
 
 
-''' this class handles all robot movement related functions'''
+''' ....................................this class handles all robot movement related functions.......................'''
         
 class RobotMovement(object):
     def __init__(self):
@@ -180,34 +180,46 @@ class RobotMovement(object):
         print('turning right fast')
         pub.publish(vel)       
 
-'''calback functions'''
-def marker_angle_callback(angle1):
-    global angle
-    angle = angle1.data
-    
-    
-def actioncallback(values):
-    global ResetTSC
-    robot_moving_counter = 0
-    ResetTSC = True
-
-#callback function for amcl_pose topic
-def amcl_pose_callback(Pose):
-    global robot_pose
-    robot_pose = Pose
-    
-#callback function for ar_pose_marker topic
-def ar_pose_marker_callback(msg):
-    global marker, look, auto_marker_pose_update
-    marker = msg
-    if auto_marker_pose_update == True:
-        robot.update_all_markers()
-    
-def scan_callback(msg):
-    global scan
-    scan = msg
 
 
+
+'''................................. callback related functions....................................'''
+
+class CallBack():
+    def __init__(self):
+        global marker
+
+    def marker_angle_callback(self, angle1):
+        global angle
+        angle = angle1.data
+        
+        
+    def actioncallback(self, values):
+        global ResetTSC
+        robot_moving_counter = 0
+        ResetTSC = True
+
+    #callback function for amcl_pose topic
+    def amcl_pose_callback(self, Pose):
+        global robot_pose
+        robot_pose = Pose
+        
+    #callback function for ar_pose_marker topic
+    def ar_pose_marker_callback(self, msg):
+        global marker, look, auto_marker_pose_update
+        marker = msg
+        if auto_marker_pose_update == True:
+            robot.update_all_markers()
+        
+    def scan_callback(self, msg):
+        global scan
+        scan = msg
+
+
+
+
+
+'''................................. robot related functions....................................'''
 
 class RobotFunctions():
     def __init__(self):
@@ -445,7 +457,7 @@ class RobotFunctions():
 
 
 
-
+'''................................. functions to enable robot to look around....................................'''
 
 class LookAround():
 
@@ -525,7 +537,7 @@ class LookAround():
 
 
 
-
+'''................................. state machine ....................................'''
 
 
 class StateMachine():
@@ -542,6 +554,7 @@ class StateMachine():
         # TCS used in FSM
         '''state_machine'''
         self.TimeSliceCounter = 0
+
 
 
 
@@ -615,21 +628,24 @@ class StateMachine():
 
 if __name__ == '__main__':
     
+    #objects of all classes are global for everyone to access
+    cb = CallBack()
+    look = LookAround()  
+    sm = StateMachine()  
+    robot = RobotFunctions()
 
     '''rospy related content'''
-    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
-    rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , amcl_pose_callback)
-    rospy.Subscriber('/marker_angle', Float32 , marker_angle_callback)
-    rospy.Subscriber('/scan', LaserScan , scan_callback)
+    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
+    rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
+    rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
+    rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
     pub = rospy.Publisher('servoing_cmd_vel', Twist)
     rospy.init_node('look_around')
     client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
     pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal)
     goal_point_head = PointHeadActionGoal()
     
-    # an instance of lookaround class
-    look = LookAround()  
-    sm = StateMachine()  
-    robot = RobotFunctions()
+
+
     sm.state_machine()
     rospy.spin()
