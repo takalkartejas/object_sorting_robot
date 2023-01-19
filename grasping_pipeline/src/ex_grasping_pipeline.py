@@ -100,6 +100,13 @@ marker_array[8].dim.z = 0.0
 marker_array[8].id.data = 'marker8'
 
 
+def add_data_to_marker(id):
+    global marker_array
+
+    marker_array[id].dim.x = 0.065
+    marker_array[id].dim.y = 0.065
+    marker_array[id].dim.z = 0.245    
+    marker_array[id].data = 'chips_can'
 
 
 
