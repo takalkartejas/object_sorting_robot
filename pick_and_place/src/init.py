@@ -254,7 +254,8 @@ class RobotFunctions():
         self.robot_robot = PoseWithCovarianceStamped().pose 
 
 
-  
+    ''' _____________ update related functions _________________'''
+    
     def update_all_markers(self):
         global marker
         marker1 = marker  
@@ -371,6 +372,10 @@ class RobotFunctions():
         self.robot_map.qz = intermidiate_robot.pose.orientation.z
         self.robot_map.qw = intermidiate_robot.pose.orientation.w
         # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
+
+
+    ''' _____________ non update related functions _________________'''
+
 
     def calculate_robot_angle(self):
         self.fast_update_robot_map_values()
