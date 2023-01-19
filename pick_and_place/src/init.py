@@ -159,7 +159,7 @@ class RobotMovement(object):
     def robot_turn_left(self, z):
         vel.angular.z = z
         vel.linear.x = 0
-        print('turning left')
+        # print('turning left')
         pub.publish(vel)
 
     def robot_turn_left_fast(self):
@@ -448,11 +448,29 @@ class LookAround():
          # assign the target_angle in the function calling this function
         self.calculate_robot_angle()
         target_angle = self.target_angle 
+
+        print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
         move = RobotMovement()
         move.robot_turn_left(0.6)
         rospy.sleep(0.2)
-        if self.robot_map_angle - 20 < target_angle < self.robot_map_angle -1:
-            return self.event.eLookDown
+
+        #lower limit and upper limit
+        ll = 15
+        ul = -0.5
+        # the following sert of lines handels the suddent transition from 360 to 0,...
+        #  the upper limit becomes x + 360 and lower limit x + 360 -15
+        # the current angle is also x + 360 within 0 to 15
+        if target_angle < 15:
+            target_angle = target_angle + 360
+            if self.robot_map_angle <15:
+                current_angle = self.robot_map_angle + 360
+            else: 
+                current_angle = self.robot_map_angle
+        else:
+            current_angle = self.robot_map_angle
+        print('\n new target= ' + str(target_angle) + 'new angle = ' +  str(current_angle))
+        if target_angle - ll < current_angle < target_angle + ul:
+            return self.event.eTargetReached
         else:
             return self.event.eMoving
 
