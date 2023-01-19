@@ -238,7 +238,7 @@ class LookAround():
         self.obj_pose = 0
 
         self.transit = True
-        self.look_towards_z = 1.2
+        self.look_towards_z = 1.0
 
         self.target_angle = 0 
         self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
@@ -263,6 +263,7 @@ class LookAround():
 
     def init(self):
         global marker
+        self.look_towards(1)
         print('initializing')
         return self.event.eTargetReached
 
@@ -281,6 +282,7 @@ class LookAround():
                     self.blank_pose.qz = marker1.markers[i].pose.pose.orientation.z
                     self.blank_pose.qw = marker1.markers[i].pose.pose.orientation.w               
                     self.markers_pose[id] = self.blank_pose
+                    
     def update_marker_map_values(self):
         global marker, robot_pose
         # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
@@ -429,27 +431,26 @@ class LookAround():
         # print('marker pose=' + str(self.markers_pose[2].x))
         global auto_marker_pose_update
         auto_marker_pose_update = True
-
-        if self.look_towards_z < 0.6:
-            self.look_towards_z = 1.2
-            return(self.event.eTargetReached)
-
-        elif self.Event == self.event.eTargetReached:
+           
+        if self.Event == self.event.eTargetReached:
             self.calculate_robot_angle()
             self.target_angle = self.robot_map_angle
             return(self.event.eTurn360)
 
+        elif self.look_towards_z < 0.6:
+            self.look_towards_z = 1.0
+            self.look_towards(self.look_towards_z)
+            return(self.event.eTargetReached)
+
         else:
             self.look_towards_z = self.look_towards_z - 0.3   
             return(self.event.eLookDown)
-        
-
-        
+    
     def turn_360(self):
          # assign the target_angle in the function calling this function
         self.calculate_robot_angle()
         target_angle = self.target_angle 
-
+        self.print_marker(2000) 
         # print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
         move = RobotMovement()
         move.robot_turn_left(0.6)
@@ -510,16 +511,25 @@ class LookAround():
                         print('None')
     
     def look_down(self):
+        self.look_towards(self.look_towards_z)
+        return self.event.eTargetReached
+
+    def look_towards(self,z):
         global pub_point_head, goal_point_head
-        
         goal_point_head.goal.target.point.x = 1
         goal_point_head.goal.target.point.y = 0.0 
-        goal_point_head.goal.target.point.z = self.look_towards_z
+        goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
-        print(goal_point_head)
+        pub_point_head.publish(goal_point_head) 
+        rospy.sleep(0.1)
         pub_point_head.publish(goal_point_head)
-        return self.event.eTargetReached
+
+
+
+    '''
+    State machine funtions  
+    '''
 
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
