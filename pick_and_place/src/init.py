@@ -237,6 +237,9 @@ class LookAround():
         self.face_towards_marker_no = 0
         self.obj_pose = 0
 
+        self.transit = True
+        self.look_towards_z = 1.2
+
         self.target_angle = 0 
         self.robot_robot = PoseWithCovarianceStamped().pose # for transforming robot frame into map frame to get robot location
         class pose():
@@ -426,38 +429,48 @@ class LookAround():
         # print('marker pose=' + str(self.markers_pose[2].x))
         global auto_marker_pose_update
         auto_marker_pose_update = True
-        self.calculate_robot_angle()
-        self.target_angle = self.robot_map_angle
+
+        if self.look_towards_z < 0.6:
+            self.look_towards_z = 1.2
+            return(self.event.eTargetReached)
+
+        elif self.Event == self.event.eTargetReached:
+            self.calculate_robot_angle()
+            self.target_angle = self.robot_map_angle
+            return(self.event.eTurn360)
+
+        else:
+            self.look_towards_z = self.look_towards_z - 0.3   
+            return(self.event.eLookDown)
         
-        return(self.event.eTurn360)
+
         
     def turn_360(self):
          # assign the target_angle in the function calling this function
         self.calculate_robot_angle()
         target_angle = self.target_angle 
 
-        print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
+        # print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
         move = RobotMovement()
         move.robot_turn_left(0.6)
         rospy.sleep(0.2)
 
         #lower limit and upper limit
-        ll = 15
+        ll = 20
         ul = -0.5
         # the following sert of lines handels the suddent transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
-        if target_angle < 15:
+        if target_angle < ll:
             target_angle = target_angle + 360
-            if self.robot_map_angle <15:
+            if self.robot_map_angle <ll:
                 current_angle = self.robot_map_angle + 360
             else: 
                 current_angle = self.robot_map_angle
         else:
             current_angle = self.robot_map_angle
-        print('\n new target= ' + str(target_angle) + 'new angle = ' +  str(current_angle))
         if target_angle - ll < current_angle < target_angle + ul:
-            return self.event.eTargetReached
+            return self.event.eLookDown
         else:
             return self.event.eMoving
 
@@ -501,12 +514,12 @@ class LookAround():
         
         goal_point_head.goal.target.point.x = 1
         goal_point_head.goal.target.point.y = 0.0 
-        goal_point_head.goal.target.point.z = 1.2
+        goal_point_head.goal.target.point.z = self.look_towards_z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
         print(goal_point_head)
         pub_point_head.publish(goal_point_head)
-        return self.event.eMoving
+        return self.event.eTargetReached
 
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
@@ -514,8 +527,9 @@ class LookAround():
             self.assign =False
 
     def state_transition(self,PrevState, event, NextState):
-        if self.State == PrevState and self.Event == event:
+        if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
+            self.transit = False
 
     class event(Enum):
         eNone = 0
@@ -529,6 +543,8 @@ class LookAround():
         sScanSurrounding = 1
         sTurn360 = 2
         sLookDown = 3
+        sRobotReached = 4
+
     def state_machine(self):    
         while not rospy.is_shutdown():
             self.TimeSliceCounter += 1
@@ -538,12 +554,14 @@ class LookAround():
             #the assign flag will be set to false once any one assign statement has been executed ...
             # to avoid repition of assignment in one loop
             self.assign = True
+            self.transit = True
         
             '''assign_function_to_state(funtion, state)'''
             self.assign_function_to_state(self.init, self.state.sInit)
             self.assign_function_to_state(self.scan_surrounding, self.state.sScanSurrounding)
             self.assign_function_to_state(self.turn_360, self.state.sTurn360)           
             self.assign_function_to_state(self.look_down, self.state.sLookDown)   
+            self.assign_function_to_state(self.robot_reached, self.state.sRobotReached)   
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -556,14 +574,15 @@ class LookAround():
             #sScanMarkers
             self.state_transition(self.state.sScanSurrounding, self.event.eNone, self.state.sScanSurrounding)
             self.state_transition(self.state.sScanSurrounding, self.event.eTurn360, self.state.sTurn360)
-            
-
+            self.state_transition(self.state.sScanSurrounding, self.event.eTargetReached, self.state.sRobotReached)
+            self.state_transition(self.state.sScanSurrounding, self.event.eLookDown, self.state.sLookDown)
             #sTurn360
             self.state_transition(self.state.sTurn360, self.event.eMoving, self.state.sTurn360)
-            self.state_transition(self.state.sTurn360, self.event.eLookDown, self.state.sLookDown)
+            self.state_transition(self.state.sTurn360, self.event.eLookDown, self.state.sScanSurrounding)
 
             #sLookDown
             self.state_transition(self.state.sLookDown, self.event.eMoving, self.state.sLookDown)
+            self.state_transition(self.state.sLookDown, self.event.eTargetReached, self.state.sScanSurrounding)
             
 
             sleep(1)
