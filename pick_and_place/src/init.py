@@ -262,7 +262,7 @@ class LookAround():
         #this needs to be done so that every element of array has a seperate address
         # if other object of pose() is passed to an element its adress gets passed ..
         # causing same adresses and same vales of different elements
-        for i in range(0,19):
+        for i in range(0,20):
             self.markers_pose[i] = pose()
 
     def init(self):
