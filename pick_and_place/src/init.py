@@ -258,8 +258,12 @@ class LookAround():
         self.robot_marker = pose()
 
         #use this array to store all positions of markers
-        self.blank_pose = pose()
         self.markers_pose = [None]*20
+        #this needs to be done so that every element of array has a seperate address
+        # if other object of pose() is passed to an element its adress gets passed ..
+        # causing same adresses and same vales of different elements
+        for i in range(0,19):
+            self.markers_pose[i] = pose()
 
     def init(self):
         global marker
@@ -272,17 +276,16 @@ class LookAround():
         marker1 = marker  
         if marker1 != 0:
             for i in range(np.size(marker.markers)):    
-
                     id = marker1.markers[i].id 
-                    self.blank_pose.x = marker1.markers[i].pose.pose.position.x
-                    self.blank_pose.y = marker1.markers[i].pose.pose.position.y
-                    self.blank_pose.z = marker1.markers[i].pose.pose.position.z
-                    self.blank_pose.qx = marker1.markers[i].pose.pose.orientation.x             
-                    self.blank_pose.qy = marker1.markers[i].pose.pose.orientation.y
-                    self.blank_pose.qz = marker1.markers[i].pose.pose.orientation.z
-                    self.blank_pose.qw = marker1.markers[i].pose.pose.orientation.w               
-                    self.markers_pose[id] = self.blank_pose
+                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
+                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
+                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
+                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
+                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
+                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
+                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
                     
+
     def update_marker_map_values(self):
         global marker, robot_pose
         # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
@@ -480,7 +483,7 @@ class LookAround():
         if id == 2000:
             
             for i in range(np.size(self.markers_pose)):
-                if self.markers_pose[i] != None:
+                if self.markers_pose[i].x != 0:
                     marker_id = i
                     x = self.markers_pose[i].x
                     y = self.markers_pose[i].y
@@ -495,7 +498,7 @@ class LookAround():
         else:
             for i in range(np.size(self.markers_pose)):
                 if id  == i:
-                    if self.markers_pose[i] != None:
+                    if self.markers_pose[i].x != 0:
                         marker_id = i
                         x = self.markers_pose[i].x
                         y = self.markers_pose[i].y
@@ -614,5 +617,4 @@ if __name__ == '__main__':
     # an instance of lookaround class
     look = LookAround()    
     look.state_machine()
-
     rospy.spin()
