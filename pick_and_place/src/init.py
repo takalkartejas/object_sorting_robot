@@ -224,20 +224,16 @@ class LookAround():
         self.faced_marker_period = 3
         self.one_meter_period = 5
         self.robot_moving_period = 5
-        self.TimeSliceCounter = 0
-        #for state machine
-        self.State = self.state.sInit
-        self.Event = self.event.eNone
+        
+
         #marker
         self.marker_id = 0
 
-        #assign flag for fsm
-        self.assign = True
+
         #To know what state has called face_towards_marker
         self.face_towards_marker_no = 0
         self.obj_pose = 0
 
-        self.transit = True
         self.look_towards_z = 1.0
 
         self.target_angle = 0 
@@ -269,7 +265,7 @@ class LookAround():
         global marker
         self.look_towards(1)
         print('initializing')
-        return self.event.eTargetReached
+        return sm.event.eTargetReached
 
     def update_all_markers(self):
         global marker
@@ -428,26 +424,27 @@ class LookAround():
         state_result = client.get_state()
 
     def robot_reached(self):
-        return self.event.eTargetReached
+        global sm
+        return sm.event.eTargetReached
 
     def scan_surrounding(self):
         # print('marker pose=' + str(self.markers_pose[2].x))
         global auto_marker_pose_update
         auto_marker_pose_update = True
            
-        if self.Event == self.event.eTargetReached:
+        if sm.Event == sm.event.eTargetReached:
             self.calculate_robot_angle()
             self.target_angle = self.robot_map_angle
-            return(self.event.eTurn360)
+            return(sm.event.eTurn360)
 
         elif self.look_towards_z < 0.6:
             self.look_towards_z = 1.0
             self.look_towards(self.look_towards_z)
-            return(self.event.eTargetReached)
+            return(sm.event.eTargetReached)
 
         else:
             self.look_towards_z = self.look_towards_z - 0.3   
-            return(self.event.eLookDown)
+            return(sm.event.eLookDown)
     
     def turn_360(self):
          # assign the target_angle in the function calling this function
@@ -474,9 +471,9 @@ class LookAround():
         else:
             current_angle = self.robot_map_angle
         if target_angle - ll < current_angle < target_angle + ul:
-            return self.event.eLookDown
+            return sm.event.eLookDown
         else:
-            return self.event.eMoving
+            return sm.event.eMoving
 
     def print_marker(self, id):
         # id=2000 indicates print them all
@@ -515,7 +512,7 @@ class LookAround():
     
     def look_down(self):
         self.look_towards(self.look_towards_z)
-        return self.event.eTargetReached
+        return sm.event.eTargetReached
 
     def look_towards(self,z):
         global pub_point_head, goal_point_head
@@ -531,6 +528,21 @@ class LookAround():
 
 
 class StateMachine():
+    def __init__(self):
+
+        self.State = self.state.sInit
+        self.Event = self.event.eNone
+
+        #flags to ensure that the assignment or trasition occurs only ones per loop
+        '''self.assign_function_to_state self.state_transition '''
+        self.assign = True
+        self.transit = True     
+        
+        # TCS used in FSM
+        '''state_machine'''
+        self.TimeSliceCounter = 0
+
+
 
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
@@ -556,7 +568,8 @@ class StateMachine():
         sLookDown = 3
         sRobotReached = 4
 
-    def state_machine(self):    
+    def state_machine(self): 
+        global look
         while not rospy.is_shutdown():
             self.TimeSliceCounter += 1
 
@@ -568,11 +581,11 @@ class StateMachine():
             self.transit = True
         
             '''assign_function_to_state(funtion, state)'''
-            self.assign_function_to_state(self.init, self.state.sInit)
-            self.assign_function_to_state(self.scan_surrounding, self.state.sScanSurrounding)
-            self.assign_function_to_state(self.turn_360, self.state.sTurn360)           
-            self.assign_function_to_state(self.look_down, self.state.sLookDown)   
-            self.assign_function_to_state(self.robot_reached, self.state.sRobotReached)   
+            self.assign_function_to_state(look.init, self.state.sInit)
+            self.assign_function_to_state(look.scan_surrounding, self.state.sScanSurrounding)
+            self.assign_function_to_state(look.turn_360, self.state.sTurn360)           
+            self.assign_function_to_state(look.look_down, self.state.sLookDown)   
+            self.assign_function_to_state(look.robot_reached, self.state.sRobotReached)   
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -614,6 +627,7 @@ if __name__ == '__main__':
     goal_point_head = PointHeadActionGoal()
     
     # an instance of lookaround class
-    look = LookAround()    
-    look.state_machine()
+    look = LookAround()  
+    sm = StateMachine()  
+    sm.state_machine()
     rospy.spin()
