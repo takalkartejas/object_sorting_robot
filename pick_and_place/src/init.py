@@ -255,7 +255,7 @@ class RobotFunctions():
 
 
     ''' _____________ update related functions _________________'''
-    
+
     def update_all_markers(self):
         global marker
         marker1 = marker  
@@ -629,6 +629,10 @@ class StateMachine():
             
 
             sleep(1)
+
+
+
+
 
 
 if __name__ == '__main__':
