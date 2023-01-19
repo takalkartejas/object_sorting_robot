@@ -422,7 +422,7 @@ class LookAround():
     def robot_reached(self):
         return self.event.eTargetReached
 
-    def scan_markers(self):
+    def scan_surrounding(self):
         # print('marker pose=' + str(self.markers_pose[2].x))
         global auto_marker_pose_update
         auto_marker_pose_update = True
@@ -526,7 +526,7 @@ class LookAround():
 
     class state(Enum):
         sInit = 0
-        sScanMarkers = 1
+        sScanSurrounding = 1
         sTurn360 = 2
         sLookDown = 3
     def state_machine(self):    
@@ -541,7 +541,7 @@ class LookAround():
         
             '''assign_function_to_state(funtion, state)'''
             self.assign_function_to_state(self.init, self.state.sInit)
-            self.assign_function_to_state(self.scan_markers, self.state.sScanMarkers)
+            self.assign_function_to_state(self.scan_surrounding, self.state.sScanSurrounding)
             self.assign_function_to_state(self.turn_360, self.state.sTurn360)           
             self.assign_function_to_state(self.look_down, self.state.sLookDown)   
             #print current state and event
@@ -551,11 +551,11 @@ class LookAround():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sScanMarkers)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sScanSurrounding)
 
             #sScanMarkers
-            self.state_transition(self.state.sScanMarkers, self.event.eNone, self.state.sScanMarkers)
-            self.state_transition(self.state.sScanMarkers, self.event.eTurn360, self.state.sTurn360)
+            self.state_transition(self.state.sScanSurrounding, self.event.eNone, self.state.sScanSurrounding)
+            self.state_transition(self.state.sScanSurrounding, self.event.eTurn360, self.state.sTurn360)
             
 
             #sTurn360
