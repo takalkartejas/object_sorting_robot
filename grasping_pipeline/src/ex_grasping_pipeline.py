@@ -8,6 +8,7 @@ from grasping_pipeline_msgs.msg import GraspingPipelineTrigger
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
 from ar_track_alvar_msgs.msg import AlvarMarkers
 import numpy as np
+from std_srvs import int
 from time import sleep
 
 
@@ -16,13 +17,7 @@ feedback_flag = False
 marker = AlvarMarkers()
 
 
-def add_data_to_marker(id):
-    global marker_array
 
-    marker_array[id].dim.x = 0.065
-    marker_array[id].dim.y = 0.065
-    marker_array[id].dim.z = 0.245    
-    marker_array[id].id.data = 'chips_can'
 
 
 
@@ -37,6 +32,14 @@ def feedback_callback(feedback):
     feedback_flag = True
     print('feedback')
 
+
+def add_data_to_marker(id):
+    global marker_array
+
+    marker_array[id].dim.x = 0.065
+    marker_array[id].dim.y = 0.065
+    marker_array[id].dim.z = 0.245    
+    marker_array[id].id.data = 'chips_can'
 
 def rotate_90(marker_pose):
     marker_pose.header.frame_id = 'base_footprint'
@@ -54,9 +57,6 @@ def rotate_90(marker_pose):
     #marker_pose.pose.position.x =  marker_pose.pose.position.x*1.05487 + 0.00932
     return marker_pose
 
-
-
-
 def publish_grasping_goal(id):
     # Set the message goal to send.
     global marker_array
@@ -66,8 +66,6 @@ def publish_grasping_goal(id):
     grasp_trigger_goal.object_pose_list = [marker_array[7].pose, marker_array[8].pose, marker_array[id].pose] # Array of poses corresponding to the object_id_list.
     grasp_trigger_goal.object_dim_list = [marker_array[7].dim, marker_array[8].dim, marker_array[id].dim] # Array type geometry_msgs/Point32 to store dimensions of objects.
     grasp_trigger_pub.publish(grasp_trigger_goal)
-
-
 
 
 def update_marker_map_values():
@@ -137,3 +135,5 @@ if __name__ == '__main__':
 
     flexbe_client.wait_for_result()
     rospy.spin()
+
+    
