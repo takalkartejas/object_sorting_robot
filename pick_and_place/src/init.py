@@ -619,6 +619,7 @@ class StateMachine():
             self.state_transition(self.state.sScanSurrounding, self.event.eTurn360, self.state.sTurn360)
             self.state_transition(self.state.sScanSurrounding, self.event.eTargetReached, self.state.sRobotReached)
             self.state_transition(self.state.sScanSurrounding, self.event.eLookDown, self.state.sLookDown)
+            
             #sTurn360
             self.state_transition(self.state.sTurn360, self.event.eMoving, self.state.sTurn360)
             self.state_transition(self.state.sTurn360, self.event.eLookDown, self.state.sScanSurrounding)
