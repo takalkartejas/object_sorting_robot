@@ -6,7 +6,7 @@ from geometry_msgs.msg import PoseStamped, Point32
 from std_msgs.msg import String
 from grasping_pipeline_msgs.msg import GraspingPipelineTrigger
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
-from grasping_pipeline.msg import graspAction, graspActionGoal, graspActionResult, graspActionFeedback
+from grasping_pipeline.msg import graspAction, graspGoal, graspResult, graspFeedback
 from ar_track_alvar_msgs.msg import AlvarMarkers
 import numpy as np
 # from std_srvs import int
@@ -34,7 +34,20 @@ class CommunicationChannels():
     def InitAllPublishers(self):
         self.grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=10)
 
+    def InitAllActionServers(self):
+        global cb
+        self.grasp_action_server = actionlib.SimpleActionServer("grasp_server", graspAction, cb.grasp_action_callback, auto_start = False)
+        self.action_server_name = "grasp_server"
+        self.grasp_action_server.start()
+        self.grasp_feedback = graspFeedback()
+        self.grasp_result = graspResult()
+
+
 class callback():
+
+    def __init__(self):
+        self.id = 2000
+    
     def ar_pose_marker_callback(self, msg):
         global marker 
         marker = msg
@@ -45,13 +58,48 @@ class callback():
         print(feedback)
         feedback_flag = True
 
+    def grasp_action_callback(self, msg):
+        global pross, comm
+        self.id = msg.target_id
+        print(msg)
+        if 0 < self.id < 21:
+            pross.start_processing_grasp()
+            comm.grasp_action_server.set_succeeded(True)
+         
+        else:
+            print('id out of range')
+            comm.grasp_feedback.current_state = 'id out of range'
+            comm.grasp_action_server.set_aborted(True)
+            
+
 class ProcessData():
 
     def __init__(self):
         self.marker_array = [None]*20
         for i in range(0,20):
             self.marker_array[i] = marker_details()
-    
+
+    def start_processing_grasp(self):
+        global comm, cb
+
+        print('connecting to server . . .')
+        comm.grasp_feedback.current_state = 'connecting to server . . .'
+        
+        self.add_data_to_marker(cb.id)
+        comm.flexbe_client.send_goal(comm.flexbe_goal.goal)
+        self.wait_for_flexbe_client()
+
+        print('connected to server')
+
+        self.wait_for_all_markers_detection()
+        sleep(2)
+        
+        print('sending goal')
+
+        self.publish_grasping_goal(cb.id)     
+        comm.flexbe_client.wait_for_result()
+
+        
     def wait_for_flexbe_client(self):
         self.counter = 0
         while feedback_flag == False and self.counter < 20:
@@ -61,7 +109,7 @@ class ProcessData():
     def wait_for_all_markers_detection(self):
         while not rospy.is_shutdown():
             self.update_marker_map_values()
-            if self.marker_array[target_id].pose.pose.position.x != 0 and self.marker_array[7].pose.pose.position.x != 0 and self.marker_array[8].pose.pose.position.x != 0:
+            if self.marker_array[cb.id].pose.pose.position.x != 0 and self.marker_array[7].pose.pose.position.x != 0 and self.marker_array[8].pose.pose.position.x != 0:
                 break
             sleep(1)
 
@@ -123,11 +171,14 @@ class ProcessData():
 
                 print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
 
+
 class marker_details():
     def __init__(self):
         self.dim = Point32()
         self.id = String ()
         self.pose = PoseStamped()
+
+
 
 if __name__ == '__main__':
 
@@ -135,29 +186,12 @@ if __name__ == '__main__':
     cb   = callback()
     pross = ProcessData()
 
-    target_id = 10
-    
     rospy.init_node('ex_grasping_pipeline')
     comm.InitAllActionClients()
     comm.InitAllPublishers()
     comm.InitAllSubcribers()
+    comm.InitAllActionServers()
 
-    print('connecting to server . . .')
-
-    pross.add_data_to_marker(target_id)
-    comm.flexbe_client.send_goal(comm.flexbe_goal.goal)
-    pross.wait_for_flexbe_client()
-
-    print('connected to server')
-
-    pross.wait_for_all_markers_detection()
-    sleep(2)
-    
-    print('sending goal')
-
-    pross.publish_grasping_goal(target_id)
-
-    comm.flexbe_client.wait_for_result()
     rospy.spin()
 
     
