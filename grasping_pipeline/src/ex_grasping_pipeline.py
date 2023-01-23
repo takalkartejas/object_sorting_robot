@@ -9,7 +9,7 @@ from tf.transformations import euler_from_quaternion, quaternion_from_euler
 from grasping_pipeline.msg import graspAction, graspActionGoal, graspActionResult, graspActionFeedback
 from ar_track_alvar_msgs.msg import AlvarMarkers
 import numpy as np
-from std_srvs import int
+# from std_srvs import int
 from time import sleep
 
 
@@ -18,7 +18,8 @@ feedback_flag = False
 marker = AlvarMarkers()
 
 class CommunicationChannels():
-    def __inti__(self):
+
+    def __init__(self):
         self.flexbe_goal = BehaviorExecutionActionGoal()
     
     def InitAllActionClients(self):
@@ -32,7 +33,6 @@ class CommunicationChannels():
 
     def InitAllPublishers(self):
         self.grasp_trigger_pub = rospy.Publisher('/grasping_pipeline_goal', GraspingPipelineTrigger, queue_size=10)
-
 
 class callback():
     def ar_pose_marker_callback(self, msg):
@@ -122,7 +122,6 @@ class ProcessData():
                 self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
 
                 print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
-
 
 class marker_details():
     def __init__(self):
