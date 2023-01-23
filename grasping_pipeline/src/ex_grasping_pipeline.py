@@ -6,6 +6,7 @@ from geometry_msgs.msg import PoseStamped, Point32
 from std_msgs.msg import String
 from grasping_pipeline_msgs.msg import GraspingPipelineTrigger
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
+from grasping_pipeline.msg import graspAction, graspActionGoal, graspActionResult, graspActionFeedback
 from ar_track_alvar_msgs.msg import AlvarMarkers
 import numpy as np
 from std_srvs import int
@@ -16,21 +17,31 @@ from time import sleep
 feedback_flag = False
 marker = AlvarMarkers()
 
+class CommunicationChannels():
+    def __inti__(self):
+        self.flexbe_goal = BehaviorExecutionActionGoal()
+    
+    def InitAllActionClients(self):
+        self.flexbe_client = actionlib.SimpleActionClient('/flexbe/execute_behavior', BehaviorExecutionAction)
+        self.flexbe_client.wait_for_server()
+        self.flexbe_goal.goal.behavior_name = 'grasping_blackbox'
+
+    def InitAllSubcribers(self):
+        rospy.Subscriber('/flexbe/execute_behavior/feedback', BehaviorExecutionActionFeedback, cb.feedback_callback )
+        rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
 
 
+class callback():
+    def ar_pose_marker_callback(self, msg):
+        global marker 
+        marker = msg
 
 
+    def feedback_callback(self, feedback):
+        global feedback_flag
+        print(feedback)
+        feedback_flag = True
 
-def ar_pose_marker_callback(msg):
-    global marker 
-    marker = msg
-
-
-def feedback_callback(feedback):
-    global feedback_flag
-    print(feedback)
-    feedback_flag = True
-    print('feedback')
 
 
 def add_data_to_marker(id):
@@ -82,12 +93,16 @@ def update_marker_map_values():
 
             print( '\nid= ' + str(id) + ' x=' + str(marker_array[id].pose.pose.position.x)) 
 
+class marker_details():
+    def __init__(self):
+        self.dim = Point32()
+        self.id = String ()
+        self.pose = PoseStamped()
+
 if __name__ == '__main__':
-    class marker_details():
-        def __init__(self):
-            self.dim = Point32()
-            self.id = String ()
-            self.pose = PoseStamped()
+
+    comm = CommunicationChannels()
+    cb   = callback()
 
     marker_array = [None]*20
     for i in range(0,20):
@@ -108,13 +123,8 @@ if __name__ == '__main__':
 
     rospy.init_node('ex_grasping_pipeline')
     print('connecting to server . . .')
-    flexbe_client = actionlib.SimpleActionClient('/flexbe/execute_behavior', BehaviorExecutionAction)
-    flexbe_client.wait_for_server()
-    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, ar_pose_marker_callback)
-    flexbe_goal = BehaviorExecutionActionGoal()
-    flexbe_goal.goal.behavior_name = 'grasping_blackbox'
-    flexbe_client.send_goal(flexbe_goal.goal)
-    rospy.Subscriber('/flexbe/execute_behavior/feedback', BehaviorExecutionActionFeedback, feedback_callback )
+        
+    comm.flexbe_client.send_goal(comm.flexbe_goal.goal)
 
 
     add_data_to_marker(target_id)
