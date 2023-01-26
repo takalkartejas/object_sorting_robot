@@ -14,6 +14,10 @@ services:
         NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
         octo: roslaunch tiago_moveit_tutorial octomap_tiago.launch 
         octo2: rosrun topic_tools throttle messages /xtion/depth_registered/points 2  /throttle_filtering_points/filtered_points
+        look: rosrun look_to_point look_to_point
+        grasp: roslaunch grasping_pipeline grasping_pipeline.launch
+        echof: rostopic echo /flexbe/execute_behavior/goal
+        echog: rostopic echo /grasping_pipeline_goal
   
     network_mode: host
     stdin_open: true

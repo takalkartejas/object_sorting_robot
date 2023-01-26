@@ -109,15 +109,18 @@ class ProcessData():
         self.wait_for_flexbe_client()
 
         print('connected to server')
+        comm.grasp_feedback.current_state = 'connected to server'
 
-        self.wait_for_all_markers_detection()
-        sleep(2)
+        success = self.detect_all_markers_detection()
+
+        if success == True:
+            print('sending goal')
+            self.publish_grasping_goal(cb.id)     
+            comm.flexbe_client.wait_for_result()
         
-        print('sending goal')
-
-        self.publish_grasping_goal(cb.id)     
-        comm.flexbe_client.wait_for_result()
-
+        else:
+            print('target not detected')
+            comm.grasp_feedback.current_state = 'target not detected'
         
     def wait_for_flexbe_client(self):
         self.counter = 0
@@ -125,19 +128,47 @@ class ProcessData():
             self.counter += 1
             sleep(1)
 
-    def wait_for_all_markers_detection(self):
+    def detect_all_markers_detection(self):
+        global comm
+        success = False
+        counter = 0
         while not rospy.is_shutdown():
             self.update_marker_map_values()
             if self.marker_array[cb.id].pose.pose.position.x != 0 and self.marker_array[7].pose.pose.position.x != 0 and self.marker_array[8].pose.pose.position.x != 0:
+                success = True
                 break
+            elif counter > 2:
+                counter = 0
+                success = False
+                break
+            counter += 1
             sleep(1)
+        return(success)
 
     def add_data_to_marker(self, id):
+        global comm
+        #pringles
+        if 0 < id < 5:
+            self.marker_array[id].dim.x = 0.065
+            self.marker_array[id].dim.y = 0.065
+            self.marker_array[id].dim.z = 0.245    
+            self.marker_array[id].id.data = 'pringles'
+            print('grasping the pringles')
+            comm.grasp_feedback.current_state = 'grasping the pringles'            
 
-        self.marker_array[id].dim.x = 0.065
-        self.marker_array[id].dim.y = 0.065
-        self.marker_array[id].dim.z = 0.245    
-        self.marker_array[id].id.data = 'chips_can'
+        #can - dia = 0.06, height = 0.15
+        elif 8 < id  < 13:
+            self.marker_array[id].dim.x = 0.05
+            self.marker_array[id].dim.y = 0.05
+            self.marker_array[id].dim.z = 0.16    
+            self.marker_array[id].id.data = 'can'
+            print('grasping the can')
+            comm.grasp_feedback.current_state = 'grasping the can'            
+        
+        else:
+            print('id out of range')
+            comm.grasp_feedback.current_state = 'id out of range'
+            comm.grasp_action_server.set_aborted(True)            
 
         self.marker_array[7].dim.x = 0.0
         self.marker_array[7].dim.y = 0.0
@@ -206,7 +237,7 @@ class ProcessData():
             # then save all data of ar_marker_pose topic in the variables
 
                 if local_marker.markers[i].header.frame_id == "/map":
-                    print('converting to base footprint')
+                    print('\n converting to base footprint')
                     local_marker.markers[i].pose = self.transform_to_base_footprint(local_marker.markers[i].pose)   
 
                 id = local_marker.markers[i].id
