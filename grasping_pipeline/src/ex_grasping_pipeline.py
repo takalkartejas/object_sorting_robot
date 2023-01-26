@@ -1,16 +1,35 @@
 #!/usr/bin/env python
 import rospy
 import actionlib
-from flexbe_msgs.msg import BehaviorExecutionAction, BehaviorExecutionActionGoal, BehaviorExecutionActionFeedback
-from geometry_msgs.msg import PoseStamped, Point32
-from std_msgs.msg import String
-from grasping_pipeline_msgs.msg import GraspingPipelineTrigger
-from tf.transformations import euler_from_quaternion, quaternion_from_euler
-from grasping_pipeline.msg import graspAction, graspGoal, graspResult, graspFeedback
-from ar_track_alvar_msgs.msg import AlvarMarkers
 import numpy as np
 # from std_srvs import int
 from time import sleep
+
+'''********** message *********'''
+#Action client
+from flexbe_msgs.msg import BehaviorExecutionAction, BehaviorExecutionActionGoal, BehaviorExecutionActionFeedback
+
+#subscriber
+from ar_track_alvar_msgs.msg import AlvarMarkers #ar_pose_marker
+
+#publisher
+from grasping_pipeline_msgs.msg import GraspingPipelineTrigger   #grasping pipeline goal
+
+#action server
+from grasping_pipeline.msg import graspAction, graspGoal, graspResult, graspFeedback #grasp_server
+
+#used to send grasping pipline goal in array form
+from geometry_msgs.msg import PoseStamped, Point32
+from std_msgs.msg import String
+
+#used in rotate_90
+from tf.transformations import euler_from_quaternion, quaternion_from_euler
+
+# transformation messages
+import tf
+from tf2_ros import TransformStamped
+import tf2_geometry_msgs
+
 
 
 '''**************** global variables ***************'''
@@ -102,7 +121,7 @@ class ProcessData():
         
     def wait_for_flexbe_client(self):
         self.counter = 0
-        while feedback_flag == False and self.counter < 20:
+        while feedback_flag == False and self.counter < 10:
             self.counter += 1
             sleep(1)
 
@@ -146,6 +165,27 @@ class ProcessData():
         #marker_pose.pose.position.x =  marker_pose.pose.position.x*1.05487 + 0.00932
         return marker_pose
 
+    def transform_to_base_footprint(self, obj_pose):
+        # The following lines transform the pose to base footprint frame.
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(2))
+            (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
+        obj_pose.header.frame_id = "/base_footprint"
+        return obj_pose
+        #print('\n obj_pose= ' + str(obj_pose))
+
     def publish_grasping_goal(self, id):
         global comm
         # Set the message goal to send.
@@ -159,14 +199,19 @@ class ProcessData():
 
     def update_marker_map_values(self):
         global marker
-        
-        if marker != 0:
-            for i in range(np.size(marker.markers)):
+        local_marker = marker
+        if local_marker != 0:
+            for i in range(np.size(local_marker.markers)):
             # The position of id_ may shift so always verify if the pos matches with required id and 
             # then save all data of ar_marker_pose topic in the variables
+
+                if local_marker.markers[i].header.frame_id == "/map":
+                    print('converting to base footprint')
+                    local_marker.markers[i].pose = self.transform_to_base_footprint(local_marker.markers[i].pose)   
+
+                id = local_marker.markers[i].id
+                self.marker_array[id].pose = local_marker.markers[i].pose
                 
-                id = marker.markers[i].id
-                self.marker_array[id].pose = marker.markers[i].pose
                 self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
 
                 print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 

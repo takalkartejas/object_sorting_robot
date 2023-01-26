@@ -27,7 +27,7 @@ services:
         - /home/tejas/catkin_ws/src/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
     #command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3 -y 4 -z 0.0 -R 0.0 -P 0.0 -Y -0.785" use_moveit_camera:=true 
     #command: tail -f /dev/null
-    command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco pick_and_place; source devel/setup.bash; roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:=\"-x -2.33 -y 4.1 -z 0.0 -R 0.0 -P 0.0 -Y -1.57 \" use_moveit_camera:=true   "
+    command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco pick_and_place; source devel/setup.bash; roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=/root/catkin_ws/src/tier3/competition.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:=\"-x -2.33 -y 4.1 -z 0.0 -R 0.0 -P 0.0 -Y -1.57 \" use_moveit_camera:=true"
     
 
   qr-code-reader:
@@ -42,7 +42,7 @@ services:
     network_mode: host
     restart: "unless-stopped"
     tty: true
-    command: roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/base_footprint marker_size:=4.0 max_new_marker_error:=0.08 max_track_error:=0.02
+    command: /bin/bash -c  " roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/map marker_size:=4.0 max_new_marker_error:=0.08 max_track_error:=0.02"
 
   flexbe-onboard:
     container_name: aamr-flexbe-onboard
@@ -61,7 +61,7 @@ services:
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - $HOME/.Xauthority:/root/.Xauthority
-    command: roslaunch flexbe_onboard behavior_onboard.launch
+    command: /bin/bash -c  "sleep 30s; roslaunch flexbe_onboard behavior_onboard.launch "
 
   flexbe-action-server:
     container_name: aamr-flexbe-action-server
@@ -82,7 +82,7 @@ services:
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - $HOME/.Xauthority:/root/.Xauthority
-    command: rosrun flexbe_widget be_action_server
+    command: /bin/bash -c  " rosrun flexbe_widget be_action_server"
 
   arm-movement:
     container_name: aamr-arm-movement
@@ -100,4 +100,4 @@ services:
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - $HOME/.Xauthority:/root/.Xauthority
-    command: roslaunch arm_movement arm_movement.launch 
+    command: /bin/bash -c  " roslaunch arm_movement arm_movement.launch"
