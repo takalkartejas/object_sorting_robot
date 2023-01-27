@@ -1,0 +1,436 @@
+#!/usr/bin/env python
+import rospy
+import actionlib
+import numpy as np
+# from std_srvs import int
+from time import sleep
+from enum import Enum
+
+'''********** message *********'''
+
+#subscriber
+from ar_track_alvar_msgs.msg import AlvarMarkers #ar_pose_marker
+
+#publisher
+
+#action server
+
+#used to send grasping pipline goal in array form
+from geometry_msgs.msg import PoseStamped, Point32
+from std_msgs.msg import String
+
+
+# transformation messages
+import tf
+from tf2_ros import TransformStamped
+import tf2_geometry_msgs
+
+from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
+from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+
+
+'''**************** global variables ***************'''
+feedback_flag = False
+marker = AlvarMarkers()
+
+class CommunicationChannels():
+
+    def __init__(self):
+        global marker
+    
+    def InitAllSubcribers(self):
+        global cb
+        rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
+
+
+
+class callback():
+
+    def __init__(self):
+        self.id = 2000
+    
+    def ar_pose_marker_callback(self, msg):
+        global marker 
+        marker = msg
+
+
+
+        
+class ProcessData():
+
+    def __init__(self):
+        global marker
+
+    def transform_to_base_footprint(self, obj_pose):
+        # The following lines transform the pose to base footprint frame.
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(2))
+            (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
+        obj_pose.header.frame_id = "/base_footprint"
+        return obj_pose
+        #print('\n obj_pose= ' + str(obj_pose))
+
+'''................................. state machine ....................................'''
+
+
+class RobotFunctions():
+    def __init__(self):
+        global marker
+
+
+        class pose():
+                x = 0
+                y = 0
+                z = 0
+                qx = 0
+                qy = 0
+                qz = 0
+                qw = 0
+        # a_b = position of a wrt b
+        self.marker_map = pose()
+        self.marker_base = pose()
+        self.robot_map = pose()
+        self.robot_marker = pose()
+
+        '''self.update_all_markers self.print_markers'''
+        #use this array to store all positions of markers
+        self.markers_pose = [None]*20
+        #this needs to be done so that every element of array has a seperate address
+        # if other object of pose() is passed to an element its adress gets passed ..
+        # causing same adresses and same vales of different elements
+        for i in range(0,20):
+            self.markers_pose[i] = pose()
+
+        '''update robot map values'''
+        # for transforming robot frame into map frame to get robot location
+        self.robot_robot = PoseWithCovarianceStamped().pose 
+
+
+    ''' _____________ update related functions _________________'''
+
+    def update_all_markers(self):
+        global marker
+        marker1 = marker  
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+                    id = marker1.markers[i].id 
+                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
+                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
+                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
+                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
+                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
+                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
+                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
+
+    def update_marker_map_values(self):
+        global marker, robot_pose
+        # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
+        #so we use a buffer variable
+        marker1 = marker
+        if marker1 != 0:
+            
+            for i in range(np.size(marker.markers)):
+            # The position of id_ may shift so always verify if the pos matches with required id and 
+            # then save all data of ar_marker_pose topic in the variables
+                
+                if marker1.markers[i].id == self.id_:
+                    self.marker_id = marker1.markers[i].id
+                    self.marker_map.x = marker1.markers[i].pose.pose.position.x
+                    self.marker_map.y = marker1.markers[i].pose.pose.position.y
+                    self.marker_map.z = marker1.markers[i].pose.pose.position.z
+                    self.marker_map.qx = marker1.markers[i].pose.pose.orientation.x             
+                    self.marker_map.qy = marker1.markers[i].pose.pose.orientation.y
+                    self.marker_map.qz = marker1.markers[i].pose.pose.orientation.z
+                    self.marker_map.qw = marker1.markers[i].pose.pose.orientation.w  
+                    self.obj_pose = marker1.markers[i].pose # this variable is passed to update_marker_base_values
+                    # print('ob-Pose= ' + str(self.obj_pose))
+                sleep(0.1)
+         
+    def update_marker_base_values(self):
+
+        self.update_marker_map_values()
+        if self.obj_pose == 0:
+            sleep(0.1)
+            print('unable to get obj_pose')
+            self.update_marker_base_values()
+            
+            
+        else:
+            # The following lines transform the pose to base footprint frame.
+            listener = tf.TransformListener()
+            try:
+                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+                (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+            except Exception as e:
+                rospy.logerr('#'*20+"\n\n"+str(e))
+            t = TransformStamped()
+            t.transform.translation.x = trans[0]
+            t.transform.translation.y = trans[1]
+            t.transform.translation.z = trans[2]
+            t.transform.rotation.x = rot[0]
+            t.transform.rotation.y = rot[1]
+            t.transform.rotation.z = rot[2]
+            t.transform.rotation.w = rot[3]
+            obj_pose=tf2_geometry_msgs.do_transform_pose(self.obj_pose,t)
+            obj_pose.header.frame_id = 'base_footprint'
+            #print('\n obj_pose= ' + str(obj_pose))
+
+            self.marker_base.x = obj_pose.pose.position.x
+            self.marker_base.y = obj_pose.pose.position.y
+            self.marker_base.z = obj_pose.pose.position.z
+            self.marker_base.qx = obj_pose.pose.orientation.x           
+            self.marker_base.qy = obj_pose.pose.orientation.y
+            self.marker_base.qz = obj_pose.pose.orientation.z
+            self.marker_base.qw = obj_pose.pose.orientation.w
+            print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
+
+    def fast_update_robot_map_values(self):
+        global robot_pose
+        self.robot_map.x = robot_pose.pose.pose.position.x
+        self.robot_map.y = robot_pose.pose.pose.position.y
+        self.robot_map.z = robot_pose.pose.pose.position.z
+        self.robot_map.qz = robot_pose.pose.pose.orientation.z
+        self.robot_map.qw = robot_pose.pose.pose.orientation.w
+
+    def update_robot_map_values(self):
+        self.robot_robot.pose.position.x = 0
+        self.robot_robot.pose.position.y = 0
+        self.robot_robot.pose.position.z = 0
+        self.robot_robot.pose.orientation.x = 0
+        self.robot_robot.pose.orientation.y = 0
+        self.robot_robot.pose.orientation.z = 0 
+        self.robot_robot.pose.orientation.w = 1           
+
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+        intermidiate_robot.header.frame_id = 'map' 
+
+        self.robot_map.x = intermidiate_robot.pose.position.x
+        self.robot_map.y = intermidiate_robot.pose.position.y
+        self.robot_map.z =intermidiate_robot.pose.position.z
+        self.robot_map.qz = intermidiate_robot.pose.orientation.z
+        self.robot_map.qw = intermidiate_robot.pose.orientation.w
+        # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
+
+
+    ''' _____________ non update related functions _________________'''
+
+
+    def calculate_robot_angle(self):
+        self.fast_update_robot_map_values()
+        #euler angle formula for ez
+        self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
+        self.robot_map_angle = math.degrees(self.robot_map_angle)
+        # we get angles from -90 to +90
+        # we need to check in which quadrant the angle lies to give it a value between 0 to 360
+        # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
+        if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
+            self.robot_map_angle = self.robot_map_angle
+
+        # 2nd quadrant = -90 to 0 ; qz = 0.7071068 to 1 ; actual range = 90 to 180
+        elif -90.0 < self.robot_map_angle < 0.0 and 0.7071068 < self.robot_map.qz < 1.0:
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 90.0 
+
+        # 3rd quadrant = 0 to 90 ; qz = else ; actual range = 180 to 270
+        elif 0.0 < self.robot_map_angle < 90.0:
+            self.robot_map_angle = self.robot_map_angle + 180.0
+
+        # 4th quadrant = else ; actual range = 270 to 360
+        else: 
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
+                    
+    def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
+        global client
+        Goal = MoveBaseGoal()
+        Goal.target_pose.header.frame_id = 'map'
+        Goal.target_pose.pose.position.x = goal_x
+        Goal.target_pose.pose.position.y = goal_y
+        Goal.target_pose.pose.orientation.z = goal_qz
+        Goal.target_pose.pose.orientation.w = goal_qw
+        client.send_goal(Goal, feedback_cb = actioncallback)       
+        client.wait_for_server()
+        state_result = client.get_state()
+
+    def look_towards(self,z):
+        global pub_point_head, goal_point_head
+        goal_point_head.goal.target.point.x = 1
+        goal_point_head.goal.target.point.y = 0.0 
+        goal_point_head.goal.target.point.z = z
+        goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
+        goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        pub_point_head.publish(goal_point_head) 
+        rospy.sleep(0.1)
+        pub_point_head.publish(goal_point_head)
+
+    def print_marker(self, id):
+        # id=2000 indicates print them all
+        if id == 2000:
+            
+            for i in range(np.size(self.markers_pose)):
+                if self.markers_pose[i].x != 0:
+                    marker_id = i
+                    x = self.markers_pose[i].x
+                    y = self.markers_pose[i].y
+                    z = self.markers_pose[i].z
+                    qx = self.markers_pose[i].qx
+                    qy = self.markers_pose[i].qy
+                    qz = self.markers_pose[i].qz
+                    qw = self.markers_pose[i].qw
+                    print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
+                    + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
+                    + str(qw))
+        else:
+            for i in range(np.size(self.markers_pose)):
+                if id  == i:
+                    if self.markers_pose[i].x != 0:
+                        marker_id = i
+                        x = self.markers_pose[i].x
+                        y = self.markers_pose[i].y
+                        z = self.markers_pose[i].z
+                        qx = self.markers_pose[i].qx
+                        qy = self.markers_pose[i].qy
+                        qz = self.markers_pose[i].qz
+                        qw = self.markers_pose[i].qw
+                        print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
+                        + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
+                        + str(qw))
+                    else:
+                        print('None')
+
+
+class DropObject():
+
+    def __init__(self):
+        global marker
+
+    def init(self):
+        global marker, sm, robot
+
+        if marker == None:
+            return sm.event.eNone
+        else:
+            robot.update_all_markers()
+            if robot.markers_pose[0].x == 0:
+                return sm.event.eNone
+                print('marker 0 not detected')
+            else:
+                return sm.event.eTargetReached
+
+    def PrintMarker(self):
+        global robot
+        robot.print_marker(0)   
+
+
+class StateMachine():
+    def __init__(self):
+
+        self.State = self.state.sInit
+        self.Event = self.event.eNone
+
+        #flags to ensure that the assignment or trasition occurs only ones per loop
+        '''self.assign_function_to_state self.state_transition '''
+        self.assign = True
+        self.transit = True     
+        
+        # TCS used in FSM
+        '''state_machine'''
+        self.TimeSliceCounter = 0
+
+
+
+    def assign_function_to_state(self,function, state):
+        if self.State == state and self.assign == True:        
+            self.Event = function()
+            self.assign =False
+
+    def state_transition(self,PrevState, event, NextState):
+        if self.State == PrevState and self.Event == event and self.transit == True:
+            self.State = NextState
+            self.transit = False
+
+    class event(Enum):
+        eNone = 0
+        eTargetReached = 1
+        eTurn360 = 2
+        eMoving = 3
+        eLookDown = 4
+
+    class state(Enum):
+        sInit = 0
+        sPrintMarker = 1
+
+
+
+    def state_machine(self): 
+        global do
+        while not rospy.is_shutdown():
+            self.TimeSliceCounter += 1
+
+            #connect funtions and states here
+            
+            #the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop
+            self.assign = True
+            self.transit = True
+        
+            '''assign_function_to_state(funtion, state)'''
+            self.assign_function_to_state(do.init, self.state.sInit)
+            self.assign_function_to_state(do.PrintMarker, self.state.sPrintMarker)
+ 
+            #print current state and event
+            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+          
+            #define state transitions here
+            '''state_transition(self,PrevState, event, NextState):'''
+            #sinit
+            self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sPrintMarker)
+
+            #sPrintMarker
+            self.state_transition(self.state.sPrintMarker, self.event.eNone, self.state.sPrintMarker)
+            
+            sleep(1)
+
+if __name__ == '__main__':
+
+    marker = None
+
+    comm = CommunicationChannels()
+    cb   = callback()
+    pross = ProcessData()
+    sm = StateMachine()
+    do = DropObject()
+    robot = RobotFunctions()
+    rospy.init_node('dropping_object')
+
+    comm.InitAllSubcribers()
+    sm.state_machine()
+
+    rospy.spin()
+
+    

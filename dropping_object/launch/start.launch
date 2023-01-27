@@ -1,0 +1,5 @@
+<launch>
+  <!-- My Package launch file -->
+  <node pkg="dropping_object" type="dropping_object.py" name="dropping_object" output="screen">
+  </node>
+</launch>
