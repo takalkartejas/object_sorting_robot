@@ -3,21 +3,32 @@ import math
 from time import sleep
 import numpy as np
 import rospy
-from ar_track_alvar_msgs.msg import AlvarMarkers
-from geometry_msgs.msg import Twist
-from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
-from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
-from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
 import actionlib
-import math
-from std_msgs.msg import Float32
-from enum import Enum
+
+'''************ messages *********** '''
+
+#subscribers
+from ar_track_alvar_msgs.msg import AlvarMarkers         #ar_pose_marker
+from geometry_msgs.msg import PoseWithCovarianceStamped  #amcl_pose
+from std_msgs.msg import Float32                         #marker angle
+from sensor_msgs.msg import LaserScan                    #scan
+
+#action clients
+from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+
+#publishers
+from geometry_msgs.msg import Twist #servoing_cmd_vel
+#head_controller/point_head_action/goal
+from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
+
+#for states and events
+from enum import Enum 
+
+#transormation
 import tf
 import tf2_ros
 from tf2_ros import TransformStamped
 import tf2_geometry_msgs
-from sensor_msgs.msg import LaserScan
-
 
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
@@ -39,6 +50,27 @@ auto_marker_pose_update = False
 
 global scan
 scan = LaserScan()
+
+class CommunicationChannels():
+
+    def __init__(self):
+        global marker
+
+    def InitAllSubcribers(self):
+        global cb
+        rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
+        rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
+        rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
+        rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
+
+    def InitAllActionClients(self):
+        self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
+
+    def InitAllPublishers(self):
+        self.pub = rospy.Publisher('servoing_cmd_vel', Twist)
+        self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal)
+
+
 
 '''................................. this class handles all laser related functions ............................'''
 class LaserModel(object):
@@ -130,7 +162,7 @@ class LaserModel(object):
 class RobotMovement(object):
     def __init__(self):
         global vel
-        global pub
+        global comm
 
     def check_obstacle(self):
         global scan
@@ -144,7 +176,7 @@ class RobotMovement(object):
             vel.linear.x = 0.2
             vel.angular.z =0
             print('moving forward')
-            pub.publish(vel)
+            comm.pub.publish(vel)
         else:
             self.robot_stop()
             print('obstacle')
@@ -154,31 +186,31 @@ class RobotMovement(object):
         vel.linear.x = 0
         vel.angular.z =0
         print('stopping')
-        pub.publish(vel)
+        comm.pub.publish(vel)
 
     def robot_turn_left(self, z):
         vel.angular.z = z
         vel.linear.x = 0
         # print('turning left')
-        pub.publish(vel)
+        comm.pub.publish(vel)
 
     def robot_turn_left_fast(self):
         vel.angular.z = 0.8
         vel.linear.x = 0
         print('turning left fast')
-        pub.publish(vel)
+        comm.pub.publish(vel)
 
     def robot_turn_right(self):
         vel.angular.z = -0.2
         vel.linear.x =0
         print('turning right')
-        pub.publish(vel)
+        comm.pub.publish(vel)
     
     def robot_turn_right_fast(self):
         vel.angular.z = -0.6
         vel.linear.x =0
         print('turning right fast')
-        pub.publish(vel)       
+        comm.pub.publish(vel)       
 
 
 
@@ -401,27 +433,27 @@ class RobotFunctions():
             self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
-        global client
+        global comm
         Goal = MoveBaseGoal()
         Goal.target_pose.header.frame_id = 'map'
         Goal.target_pose.pose.position.x = goal_x
         Goal.target_pose.pose.position.y = goal_y
         Goal.target_pose.pose.orientation.z = goal_qz
         Goal.target_pose.pose.orientation.w = goal_qw
-        client.send_goal(Goal, feedback_cb = actioncallback)       
-        client.wait_for_server()
-        state_result = client.get_state()
+        comm.move_base_action_client.send_goal(Goal, feedback_cb = actioncallback)       
+        comm.move_base_action_client.wait_for_server()
+        state_result = comm.move_base_action_client.get_state()
 
     def look_towards(self,z):
-        global pub_point_head, goal_point_head
+        global comm, goal_point_head
         goal_point_head.goal.target.point.x = 1
         goal_point_head.goal.target.point.y = 0.0 
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
-        pub_point_head.publish(goal_point_head) 
+        comm.pub_point_head.publish(goal_point_head) 
         rospy.sleep(0.1)
-        pub_point_head.publish(goal_point_head)
+        comm.pub_point_head.publish(goal_point_head)
 
     def print_marker(self, id):
         # id=2000 indicates print them all
@@ -643,19 +675,14 @@ if __name__ == '__main__':
     look = LookAround()  
     sm = StateMachine()  
     robot = RobotFunctions()
-
+    comm = CommunicationChannels()
     '''rospy related content'''
-    rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
-    rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
-    rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
-    rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
-    pub = rospy.Publisher('servoing_cmd_vel', Twist)
+    comm.InitAllSubcribers()
+    comm.InitAllPublishers()
+    comm.InitAllActionClients()
     rospy.init_node('look_around')
-    client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
-    pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal)
+    
     goal_point_head = PointHeadActionGoal()
     
-
-
     sm.state_machine()
     rospy.spin()
