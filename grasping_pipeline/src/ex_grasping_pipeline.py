@@ -55,11 +55,12 @@ class CommunicationChannels():
 
     def InitAllActionServers(self):
         global cb
-        self.grasp_action_server = actionlib.SimpleActionServer("grasp_server", graspAction, cb.grasp_action_callback, auto_start = False)
+        self.grasp_action_server = actionlib.SimpleActionServer("/grasp_server", graspAction, cb.grasp_action_callback, auto_start = False)
         self.action_server_name = "grasp_server"
         self.grasp_action_server.start()
         self.grasp_feedback = graspFeedback()
         self.grasp_result = graspResult()
+        print('started grasping server')
 
 
 class callback():
@@ -107,6 +108,7 @@ class ProcessData():
         self.add_data_to_marker(cb.id)
         comm.flexbe_client.send_goal(comm.flexbe_goal.goal)
         self.wait_for_flexbe_client()
+    
 
         print('connected to server')
         comm.grasp_feedback.current_state = 'connected to server'
@@ -117,7 +119,9 @@ class ProcessData():
             print('sending goal')
             self.publish_grasping_goal(cb.id)     
             comm.flexbe_client.wait_for_result()
-        
+            result = comm.flexbe_client.get_result()
+            rospy.loginfo("Grasping Result: %s" % result)
+            
         else:
             print('target not detected')
             comm.grasp_feedback.current_state = 'target not detected'
@@ -185,9 +189,9 @@ class ProcessData():
         marker_pose.pose.position.x += 0.075/2 # Setting marker pose to the center of the object.
         orientation_q = marker_pose.pose.orientation
         orientation_list = [orientation_q.x, orientation_q.y, orientation_q.z, orientation_q.w]
-        (roll, pitch, yaw) = euler_from_quaternion (orientation_list)
-        roll += 1.5708 # Rotating roll by 90 degrees
-        qut = quaternion_from_euler(roll, pitch ,yaw)
+        #(roll, pitch, yaw) = euler_from_quaternion (orientation_list)
+        roll = 1.5708 # Rotating roll by 90 degrees
+        qut = quaternion_from_euler(0.0, 0.0 ,roll)
 
         marker_pose.pose.orientation.x = qut[0]
         marker_pose.pose.orientation.y = qut[1]
@@ -261,7 +265,7 @@ if __name__ == '__main__':
     comm = CommunicationChannels()
     cb   = callback()
     pross = ProcessData()
-
+    print('here')
     rospy.init_node('ex_grasping_pipeline')
     comm.InitAllActionClients()
     comm.InitAllPublishers()
