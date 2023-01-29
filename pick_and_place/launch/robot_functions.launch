@@ -1,0 +1,5 @@
+<launch>
+  <!-- My Package launch file -->
+  <node pkg="pick_and_place" type="robot_functions.py" name="robot_functions" output="screen"> </node>
+
+</launch>
