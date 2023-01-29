@@ -26,10 +26,9 @@ from enum import Enum
 
 #transormation
 import tf
-import tf2_ros
 from tf2_ros import TransformStamped
 import tf2_geometry_msgs
-
+from geometry_msgs.msg import PoseStamped
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
 marker = 0
@@ -301,40 +300,23 @@ class RobotFunctions():
                     self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
                     self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
                     self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
-
-    def update_marker_map_values(self):
-        global marker, robot_pose
-        # The values of marker are updated by callback, so the no. of markers may get mismatched in middle of for loop causing issue
-        #so we use a buffer variable
-        marker1 = marker
-        if marker1 != 0:
-            
-            for i in range(np.size(marker.markers)):
-            # The position of id_ may shift so always verify if the pos matches with required id and 
-            # then save all data of ar_marker_pose topic in the variables
-                
-                if marker1.markers[i].id == self.id_:
-                    self.marker_id = marker1.markers[i].id
-                    self.marker_map.x = marker1.markers[i].pose.pose.position.x
-                    self.marker_map.y = marker1.markers[i].pose.pose.position.y
-                    self.marker_map.z = marker1.markers[i].pose.pose.position.z
-                    self.marker_map.qx = marker1.markers[i].pose.pose.orientation.x             
-                    self.marker_map.qy = marker1.markers[i].pose.pose.orientation.y
-                    self.marker_map.qz = marker1.markers[i].pose.pose.orientation.z
-                    self.marker_map.qw = marker1.markers[i].pose.pose.orientation.w  
-                    self.obj_pose = marker1.markers[i].pose # this variable is passed to update_marker_base_values
-                    # print('ob-Pose= ' + str(self.obj_pose))
-                sleep(0.1)
          
-    def update_marker_base_values(self):
+    def update_marker_base_values(self, marker_pos):
 
-        self.update_marker_map_values()
-        if self.obj_pose == 0:
+        obj_pose = PoseStamped
+        obj_pose.pose.position.x    = marker_pos.x 
+        obj_pose.pose.position.y    = marker_pos.y 
+        obj_pose.pose.position.z    = marker_pos.z 
+        obj_pose.pose.orientation.x = marker_pos.qx 
+        obj_pose.pose.orientation.y = marker_pos.qy 
+        obj_pose.pose.orientation.z = marker_pos.qz
+        obj_pose.pose.orientation.w = marker_pos.qw
+
+        if obj_pose.pose.position.x == 0:
             sleep(0.1)
             print('unable to get obj_pose')
-            self.update_marker_base_values()
-            
-            
+            return(marker_pos)
+
         else:
             # The following lines transform the pose to base footprint frame.
             listener = tf.TransformListener()
@@ -351,59 +333,28 @@ class RobotFunctions():
             t.transform.rotation.y = rot[1]
             t.transform.rotation.z = rot[2]
             t.transform.rotation.w = rot[3]
-            obj_pose=tf2_geometry_msgs.do_transform_pose(self.obj_pose,t)
+            obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
             obj_pose.header.frame_id = 'base_footprint'
             #print('\n obj_pose= ' + str(obj_pose))
 
-            self.marker_base.x = obj_pose.pose.position.x
-            self.marker_base.y = obj_pose.pose.position.y
-            self.marker_base.z = obj_pose.pose.position.z
-            self.marker_base.qx = obj_pose.pose.orientation.x           
-            self.marker_base.qy = obj_pose.pose.orientation.y
-            self.marker_base.qz = obj_pose.pose.orientation.z
-            self.marker_base.qw = obj_pose.pose.orientation.w
-            print('\n marker_base_x= ' + str(self.marker_base.x) + ' marker_base_y= ' + str(self.marker_base.y))
+            marker_pos.x = obj_pose.pose.position.x
+            marker_pos.y = obj_pose.pose.position.y
+            marker_pos.z = obj_pose.pose.position.z
+            marker_pos.qx = obj_pose.pose.orientation.x           
+            marker_pos.qy = obj_pose.pose.orientation.y
+            marker_pos.qz = obj_pose.pose.orientation.z
+            marker_pos.qw = obj_pose.pose.orientation.w
 
-    def fast_update_robot_map_values(self):
+            return(marker_pos)
+            
+
+    def update_robot_map_values(self):
         global robot_pose
         self.robot_map.x = robot_pose.pose.pose.position.x
         self.robot_map.y = robot_pose.pose.pose.position.y
         self.robot_map.z = robot_pose.pose.pose.position.z
         self.robot_map.qz = robot_pose.pose.pose.orientation.z
         self.robot_map.qw = robot_pose.pose.pose.orientation.w
-
-    def update_robot_map_values(self):
-        self.robot_robot.pose.position.x = 0
-        self.robot_robot.pose.position.y = 0
-        self.robot_robot.pose.position.z = 0
-        self.robot_robot.pose.orientation.x = 0
-        self.robot_robot.pose.orientation.y = 0
-        self.robot_robot.pose.orientation.z = 0 
-        self.robot_robot.pose.orientation.w = 1           
-
-        listener = tf.TransformListener()
-        try:
-            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
-            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
-        except Exception as e:
-            rospy.logerr('#'*20+"\n\n"+str(e))
-        t = TransformStamped()
-        t.transform.translation.x = trans[0]
-        t.transform.translation.y = trans[1]
-        t.transform.translation.z = trans[2]
-        t.transform.rotation.x = rot[0]
-        t.transform.rotation.y = rot[1]
-        t.transform.rotation.z = rot[2]
-        t.transform.rotation.w = rot[3]
-        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
-        intermidiate_robot.header.frame_id = 'map' 
-
-        self.robot_map.x = intermidiate_robot.pose.position.x
-        self.robot_map.y = intermidiate_robot.pose.position.y
-        self.robot_map.z =intermidiate_robot.pose.position.z
-        self.robot_map.qz = intermidiate_robot.pose.orientation.z
-        self.robot_map.qw = intermidiate_robot.pose.orientation.w
-        # print ('x= ' + str(self.robot_map.x) + 'y= ' + str(self.robot_map.y) + 'qz=' + str(self.robot_map.qz) + 'qw=' + str(self.robot_map.qw) )
 
 
     ''' _____________ non update related functions _________________'''
