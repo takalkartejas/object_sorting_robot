@@ -352,27 +352,24 @@ class DropObject():
                 return sm.event.eTargetReached
                 
 
+
     def PrintMarker(self):
-        global robot
+        global robot, marker
         robot.print_marker(0)
 
         if robot.markers_pose[0].x == 0:
-            return sm.event.eDrop
-        else:
             robot.update_all_markers()
-            if robot.markers_pose[0].x == 0:
-                return sm.event.eNone
-                print('marker 0 not detected')
-            else:
-                return sm.event.eTargetReached
+            return sm.event.eNone
+        else:
+                return sm.event.eDrop
 
-    def move_to(self, x, y, z, roll, pitch, yaw):
-        x = -2.33 
-        y = 5.2
-        z = 0
-        roll = 0
+    def move_to(self):
+        x = robot.markers_pose[0].x
+        y = robot.markers_pose[0].y
+        z = robot.markers_pose[0].z + 0.2
+        roll = 1.57
         pitch = 0
-        yaw = -1.571
+        yaw = 0
         self.arm.set_start_state_to_current_state()
         target = PoseStamped()
         target.header.frame_id = 'base_footprint'
@@ -381,10 +378,11 @@ class DropObject():
         target.pose.position.y = y
         target.pose.position.z = z
         qut = quaternion_from_euler(roll, pitch ,yaw)
-        target.pose.orientation.x = qut(0)
-        target.pose.orientation.y = qut(1)
-        target.pose.orientation.z = qut(2)
-        target.pose.orientation.w = qut(3)
+
+        target.pose.orientation.x = qut[0]
+        target.pose.orientation.y = qut[1]
+        target.pose.orientation.z = qut[2]
+        target.pose.orientation.w = qut[3]
 
         self.arm.set_pose_target(target)
         self.arm.go(wait=True)
