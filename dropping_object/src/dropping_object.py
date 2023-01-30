@@ -3,8 +3,11 @@ import rospy
 import actionlib
 import numpy as np
 # from std_srvs import int
+from moveit_commander import RobotCommander, PlanningSceneInterface
+from geometry_msgs.msg import PoseStamped
 from time import sleep
 from enum import Enum
+from tf.transformations import euler_from_quaternion, quaternion_from_euler
 
 '''********** message *********'''
 
@@ -81,6 +84,8 @@ class ProcessData():
         obj_pose.header.frame_id = "/base_footprint"
         return obj_pose
         #print('\n obj_pose= ' + str(obj_pose))
+
+        
 
 '''................................. state machine ....................................'''
 
@@ -327,6 +332,11 @@ class DropObject():
 
     def __init__(self):
         global marker
+        self.robot = RobotCommander()
+        self.arm = self.robot.get_group('arm_torso')
+        self.gripper = self.robot.get_group('gripper')
+        self.scene = PlanningSceneInterface()
+
 
     def init(self):
         global marker, sm, robot
@@ -340,10 +350,48 @@ class DropObject():
                 print('marker 0 not detected')
             else:
                 return sm.event.eTargetReached
+                
 
     def PrintMarker(self):
         global robot
-        robot.print_marker(0)   
+        robot.print_marker(0)
+
+        if robot.markers_pose[0].x == 0:
+            return sm.event.eDrop
+        else:
+            robot.update_all_markers()
+            if robot.markers_pose[0].x == 0:
+                return sm.event.eNone
+                print('marker 0 not detected')
+            else:
+                return sm.event.eTargetReached
+
+    def move_to(self, x, y, z, roll, pitch, yaw):
+        x = -2.33 
+        y = 5.2
+        z = 0
+        roll = 0
+        pitch = 0
+        yaw = -1.571
+        self.arm.set_start_state_to_current_state()
+        target = PoseStamped()
+        target.header.frame_id = 'base_footprint'
+        target.header.stamp = rospy.Time.now()
+        target.pose.position.x = x
+        target.pose.position.y = y
+        target.pose.position.z = z
+        qut = quaternion_from_euler(roll, pitch ,yaw)
+        target.pose.orientation.x = qut(0)
+        target.pose.orientation.y = qut(1)
+        target.pose.orientation.z = qut(2)
+        target.pose.orientation.w = qut(3)
+
+        self.arm.set_pose_target(target)
+        self.arm.go(wait=True)
+
+
+
+     
 
 
 class StateMachine():
@@ -376,13 +424,12 @@ class StateMachine():
     class event(Enum):
         eNone = 0
         eTargetReached = 1
-        eTurn360 = 2
-        eMoving = 3
-        eLookDown = 4
+        eDrop = 2
 
     class state(Enum):
         sInit = 0
         sPrintMarker = 1
+        smove_to = 2
 
 
 
@@ -401,6 +448,8 @@ class StateMachine():
             '''assign_function_to_state(funtion, state)'''
             self.assign_function_to_state(do.init, self.state.sInit)
             self.assign_function_to_state(do.PrintMarker, self.state.sPrintMarker)
+            self.assign_function_to_state(do.move_to, self.state.smove_to)
+            
  
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -410,9 +459,14 @@ class StateMachine():
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
             self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sPrintMarker)
+            self.state_transition(self.state.sPrintMarker, self.event.eDrop, self.state.smove_to)
+
+
+
 
             #sPrintMarker
             self.state_transition(self.state.sPrintMarker, self.event.eNone, self.state.sPrintMarker)
+            
             
             sleep(1)
 
