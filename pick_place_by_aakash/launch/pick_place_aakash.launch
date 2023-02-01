@@ -1,0 +1,5 @@
+<launch>
+    <!-- My Package launch file -->
+    <node pkg="pick_place_by_aakash" type="pick_place_aakash2.py" name="pick_place" output="screen"> </node>
+  
+</launch>

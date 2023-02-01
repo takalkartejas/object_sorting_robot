@@ -301,9 +301,9 @@ class RobotFunctions():
                     self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
                     self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
          
-    def update_marker_base_values(self, marker_pos):
+    def update_marker_base_value(self, marker_pos):
 
-        obj_pose = PoseStamped
+        obj_pose = PoseStamped()
         obj_pose.pose.position.x    = marker_pos.x 
         obj_pose.pose.position.y    = marker_pos.y 
         obj_pose.pose.position.z    = marker_pos.z 
@@ -361,7 +361,7 @@ class RobotFunctions():
 
 
     def calculate_robot_angle(self):
-        self.fast_update_robot_map_values()
+        self.update_robot_map_values()
         #euler angle formula for ez
         self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
         self.robot_map_angle = math.degrees(self.robot_map_angle)
@@ -396,7 +396,8 @@ class RobotFunctions():
         state_result = comm.move_base_action_client.get_state()
 
     def look_towards(self,x,y,z):
-        global comm, goal_point_head
+        global comm
+        goal_point_head = PointHeadActionGoal()
         goal_point_head.goal.target.point.x = x
         goal_point_head.goal.target.point.y = y 
         goal_point_head.goal.target.point.z = z
@@ -457,7 +458,20 @@ if __name__ == '__main__':
     comm.InitAllActionClients()
     rospy.init_node('robot_functions')
     
-    goal_point_head = PointHeadActionGoal()
+    # goal_point_head = PointHeadActionGoal()
+    robot.update_all_markers()
+    marker_pose_base_footprint = robot.update_marker_base_value(robot.markers_pose[12])
     
-    robot.look_towards(1.0, 0.0 , 0.8 )
+    while marker_pose_base_footprint.x == 0:
+        print('marker10 not detected')
+
+        robot.look_towards(1.0, -0.3 , 0.8)
+
+        robot.update_all_markers()
+        marker_pose_base_footprint = robot.update_marker_base_value(robot.markers_pose[12])
+        rospy.sleep(1)
+    
+    robot.look_towards(marker_pose_base_footprint.x, marker_pose_base_footprint.y , marker_pose_base_footprint.z )
+    print('faced to target')
+    print(marker_pose_base_footprint.y)
     rospy.spin()
