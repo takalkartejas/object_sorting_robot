@@ -31,6 +31,10 @@ import tf2_geometry_msgs
 from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 
+import actionlib
+from play_motion_msgs.msg import PlayMotionAction, PlayMotionGoal
+
+
 
 '''**************** global variables ***************'''
 feedback_flag = False
@@ -137,7 +141,8 @@ class RobotFunctions():
                     self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
                     self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
                     self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
-                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
+                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w      
+
 
     def update_marker_map_values(self):
         global marker, robot_pose
@@ -328,6 +333,8 @@ class RobotFunctions():
                         print('None')
 
 
+
+
 class DropObject():
 
     def __init__(self):
@@ -340,6 +347,12 @@ class DropObject():
 
     def init(self):
         global marker, sm, robot
+        play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
+        play_axcli.wait_for_server()
+        play_goal = PlayMotionGoal()
+        play_goal.motion_name = 'close_gripper'
+        play_axcli.send_goal(play_goal)
+        play_axcli.wait_for_result()
 
         if marker == None:
             return sm.event.eNone
@@ -361,10 +374,12 @@ class DropObject():
             robot.update_all_markers()
             return sm.event.eNone
         else:
-                return sm.event.eDrop
+                return sm.event.eMove
 
     def move_to(self):
-        x = robot.markers_pose[0].x
+        global Manipulator_movement
+        Manipulator_movement = False
+        x = robot.markers_pose[0].x 
         y = robot.markers_pose[0].y
         z = robot.markers_pose[0].z + 0.2
         roll = 1.57
@@ -384,12 +399,50 @@ class DropObject():
         target.pose.orientation.z = qut[2]
         target.pose.orientation.w = qut[3]
 
+
+
         self.arm.set_pose_target(target)
         self.arm.go(wait=True)
+        Manipulator_movement = True
+
+        if Manipulator_movement == False:
+            return sm.event.eNone
+        else:
+            return sm.event.eDrop
 
 
+    def Open_Gripper(self):
+        self.Open = False
+        play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
+        play_axcli.wait_for_server()
+        play_goal = PlayMotionGoal()
+        play_goal.motion_name = 'open_gripper'
+        play_axcli.send_goal(play_goal)
+        play_axcli.wait_for_result()
 
-     
+        print('Object Dropped')
+        
+
+        self.Open = True
+        rospy.sleep(0.3)
+
+        if self.Open == False:
+            return sm.event.eNone
+        else:
+            return sm.event.eOpen
+    
+
+    def Home_Position(self):
+        print('Moving to Home Position')
+        play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
+        play_axcli.wait_for_server()
+        play_goal = PlayMotionGoal()
+        play_goal.motion_name = 'home'
+        play_axcli.send_goal(play_goal)
+        play_axcli.wait_for_result()
+
+
+        rospy.signal_shutdown('Finished')
 
 
 class StateMachine():
@@ -409,6 +462,7 @@ class StateMachine():
 
 
 
+
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
             self.Event = function()
@@ -422,12 +476,16 @@ class StateMachine():
     class event(Enum):
         eNone = 0
         eTargetReached = 1
-        eDrop = 2
+        eMove = 2
+        eDrop = 3
+        eOpen = 4
 
     class state(Enum):
         sInit = 0
         sPrintMarker = 1
         smove_to = 2
+        sOpen_Gripper = 3
+        sHome_Position = 4
 
 
 
@@ -447,6 +505,9 @@ class StateMachine():
             self.assign_function_to_state(do.init, self.state.sInit)
             self.assign_function_to_state(do.PrintMarker, self.state.sPrintMarker)
             self.assign_function_to_state(do.move_to, self.state.smove_to)
+            self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
+            self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
+
             
  
             #print current state and event
@@ -457,14 +518,17 @@ class StateMachine():
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
             self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sPrintMarker)
-            self.state_transition(self.state.sPrintMarker, self.event.eDrop, self.state.smove_to)
+            self.state_transition(self.state.sPrintMarker, self.event.eMove, self.state.smove_to)
+            self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
+            self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
 
 
 
 
             #sPrintMarker
             self.state_transition(self.state.sPrintMarker, self.event.eNone, self.state.sPrintMarker)
-            
+            self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
+            self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
             
             sleep(1)
 
