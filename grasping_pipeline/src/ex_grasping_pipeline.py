@@ -249,8 +249,14 @@ class ProcessData():
                 
                 self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
 
-                print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
+                self.lower_table(0.02)
 
+                print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
+    
+    
+    def lower_table(self, value):
+        self.marker_array[7].pose.pose.position.z = self.marker_array[7].pose.pose.position.z - value
+        self.marker_array[8].pose.pose.position.z = self.marker_array[8].pose.pose.position.z - value
 
 class marker_details():
     def __init__(self):
