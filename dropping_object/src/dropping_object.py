@@ -2,12 +2,14 @@
 import rospy
 import actionlib
 import numpy as np
-# from std_srvs import int
+# from std_srvs import in
 from moveit_commander import RobotCommander, PlanningSceneInterface
 from geometry_msgs.msg import PoseStamped
 from time import sleep
 from enum import Enum
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
+
+from grasping_pipeline.msg import graspAction, graspGoal, graspResult, graspFeedback #grasp_server
 
 '''********** message *********'''
 
@@ -16,6 +18,7 @@ from ar_track_alvar_msgs.msg import AlvarMarkers #ar_pose_marker
 
 #publisher
 
+from control_msgs.msg import PointHeadActionGoal
 #action server
 
 #used to send grasping pipline goal in array form
@@ -42,13 +45,31 @@ marker = AlvarMarkers()
 
 class CommunicationChannels():
 
+
     def __init__(self):
         global marker
-    
+
     def InitAllSubcribers(self):
         global cb
         rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
+        
 
+
+    def InitAllActionServers(self):
+        global cb
+        self.grasp_action_server = actionlib.SimpleActionServer("/drop_server", graspAction, cb.drop_action_callback, auto_start = False)
+        self.action_server_name = "drop_server"
+        self.grasp_action_server.start()
+        self.grasp_feedback = graspFeedback()
+        self.grasp_result = graspResult()
+        print('started droppingserver')
+
+    def InitAllPublishers(self):
+        self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=10)
+
+
+    
+   
 
 
 class callback():
@@ -60,6 +81,25 @@ class callback():
         global marker 
         marker = msg
 
+    def feedback_callback(self, feedback):
+        global feedback_flag
+        print(feedback)
+        feedback_flag = True
+
+    def drop_action_callback(self, msg):
+        global pross, comm
+        self.target_id = msg.target_id
+        if self.target_id != 0:
+            #sm.state_machine()
+            comm.grasp_action_server.set_succeeded(True)
+            
+            
+         
+        else:
+            print('id out of range')
+            comm.grasp_feedback.current_state = 'id out of range'
+            comm.grasp_action_server.set_aborted(True)
+
 
 
         
@@ -67,6 +107,7 @@ class ProcessData():
 
     def __init__(self):
         global marker
+
 
     def transform_to_base_footprint(self, obj_pose):
         # The following lines transform the pose to base footprint frame.
@@ -167,6 +208,18 @@ class RobotFunctions():
                     self.obj_pose = marker1.markers[i].pose # this variable is passed to update_marker_base_values
                     # print('ob-Pose= ' + str(self.obj_pose))
                 sleep(0.1)
+
+    def check_id_detection(self, target_id):
+        global marker, id
+        marker1 = marker  
+        self.target_id_detected = False       
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+                    id = marker1.markers[i].id 
+                    if id == target_id:
+                        self.target_id_detected = True
+    
+
          
     def update_marker_base_values(self):
 
@@ -287,15 +340,15 @@ class RobotFunctions():
         state_result = client.get_state()
 
     def look_towards(self,z):
-        global pub_point_head, goal_point_head
+        global goal_point_head, comm
         goal_point_head.goal.target.point.x = 1
         goal_point_head.goal.target.point.y = 0.0 
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
-        pub_point_head.publish(goal_point_head) 
+        comm.pub_point_head.publish(goal_point_head) 
         rospy.sleep(0.1)
-        pub_point_head.publish(goal_point_head)
+        comm.pub_point_head.publish(goal_point_head)
 
     def print_marker(self, id):
         # id=2000 indicates print them all
@@ -343,42 +396,51 @@ class DropObject():
         self.arm = self.robot.get_group('arm_torso')
         self.gripper = self.robot.get_group('gripper')
         self.scene = PlanningSceneInterface()
+        self.stm = True
 
 
     def init(self):
-        global marker, sm, robot
-        play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
-        play_axcli.wait_for_server()
-        play_goal = PlayMotionGoal()
-        play_goal.motion_name = 'close_gripper'
-        play_axcli.send_goal(play_goal)
-        play_axcli.wait_for_result()
+        global marker, robot, cb
 
-        if marker == None:
-            return sm.event.eNone
-        else:
-            robot.update_all_markers()
-            if robot.markers_pose[0].x == 0:
-                return sm.event.eNone
-                print('marker 0 not detected')
-            else:
-                return sm.event.eTargetReached
+        self.look_z = 1.2
+        
+
+
+        
+        robot.look_towards(self.look_z)
+        
+        #play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
+        #play_axcli.wait_for_server()
+        #play_goal = PlayMotionGoal()
+        #play_goal.motion_name = 'close_gripper'
+        #play_axcli.send_goal(play_goal)
+        #play_axcli.wait_for_result()
+
+
+       
+        return sm.event.eTargetReached
                 
 
 
-    def PrintMarker(self):
+    def LookTarget(self):
         global robot, marker
         robot.print_marker(0)
-
-        if robot.markers_pose[0].x == 0:
+        robot.check_id_detection(0)
+        print(robot.target_id_detected)
+        if robot.target_id_detected == True:
             robot.update_all_markers()
-            return sm.event.eNone
+            return sm.event.eMove
         else:
-                return sm.event.eMove
+            self.look_z -= 0.1
+
+        robot.look_towards(self.look_z)
+
+        return sm.event.eNone  
 
     def move_to(self):
         global Manipulator_movement
         Manipulator_movement = False
+        print (robot.markers_pose[0].x, robot.markers_pose[0].y, robot.markers_pose[0].z)
         x = robot.markers_pose[0].x 
         y = robot.markers_pose[0].y
         z = robot.markers_pose[0].z + 0.2
@@ -441,8 +503,11 @@ class DropObject():
         play_axcli.send_goal(play_goal)
         play_axcli.wait_for_result()
 
+        robot.look_towards(1.2)
+        
+        do.stm = False
 
-        rospy.signal_shutdown('Finished')
+        
 
 
 class StateMachine():
@@ -482,7 +547,7 @@ class StateMachine():
 
     class state(Enum):
         sInit = 0
-        sPrintMarker = 1
+        sLookTarget = 1
         smove_to = 2
         sOpen_Gripper = 3
         sHome_Position = 4
@@ -492,60 +557,72 @@ class StateMachine():
     def state_machine(self): 
         global do
         while not rospy.is_shutdown():
-            self.TimeSliceCounter += 1
+            if do.stm == True:
+                self.TimeSliceCounter += 1
 
-            #connect funtions and states here
+                #connect funtions and states here
+                
+                #the assign flag will be set to false once any one assign statement has been executed ...
+                # to avoid repition of assignment in one loop
+                self.assign = True
+                self.transit = True
             
-            #the assign flag will be set to false once any one assign statement has been executed ...
-            # to avoid repition of assignment in one loop
-            self.assign = True
-            self.transit = True
-        
-            '''assign_function_to_state(funtion, state)'''
-            self.assign_function_to_state(do.init, self.state.sInit)
-            self.assign_function_to_state(do.PrintMarker, self.state.sPrintMarker)
-            self.assign_function_to_state(do.move_to, self.state.smove_to)
-            self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
-            self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
+                '''assign_function_to_state(funtion, state)'''
+                self.assign_function_to_state(do.init, self.state.sInit)
+                self.assign_function_to_state(do.LookTarget, self.state.sLookTarget)
+                self.assign_function_to_state(do.move_to, self.state.smove_to)
+                self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
+                self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
 
+                
+    
+                #print current state and event
+                print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
             
- 
-            #print current state and event
-            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
-          
-            #define state transitions here
-            '''state_transition(self,PrevState, event, NextState):'''
-            #sinit
-            self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sPrintMarker)
-            self.state_transition(self.state.sPrintMarker, self.event.eMove, self.state.smove_to)
-            self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
-            self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
+                #define state transitions here
+                '''state_transition(self,PrevState, event, NextState):'''
+                #sinit
+                self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
+                self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sLookTarget)
+                self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
+                self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
+                self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
 
 
 
 
-            #sPrintMarker
-            self.state_transition(self.state.sPrintMarker, self.event.eNone, self.state.sPrintMarker)
-            self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
-            self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
-            
-            sleep(1)
+                #sPrintMarker
+                self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
+                self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
+                self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
+                
+                sleep(1)
 
 if __name__ == '__main__':
 
+    rospy.init_node('dropping_object')
+
     marker = None
+    goal_point_head = PointHeadActionGoal()
 
     comm = CommunicationChannels()
     cb   = callback()
     pross = ProcessData()
-    sm = StateMachine()
     do = DropObject()
+    sm = StateMachine()
     robot = RobotFunctions()
-    rospy.init_node('dropping_object')
+    
+    
+   
+    
+
+    comm.InitAllPublishers()
 
     comm.InitAllSubcribers()
+    comm.InitAllActionServers()
+
     sm.state_machine()
+    
 
     rospy.spin()
 
