@@ -8177,10 +8177,10 @@
       <pose frame=''>1.9 -0.6 0.81 0 -0 0</pose>
     </model>
     <state world_name='robo_lab'>
-      <sim_time>570 144000000</sim_time>
-      <real_time>322 246044011</real_time>
-      <wall_time>1675402549 383356369</wall_time>
-      <iterations>84281</iterations>
+      <sim_time>609 301000000</sim_time>
+      <real_time>210 832174828</real_time>
+      <wall_time>1675530641 158388709</wall_time>
+      <iterations>39157</iterations>
       <model name='ground_plane'>
         <pose frame=''>-0.733735 -0.012378 0 0 -0 0</pose>
         <scale>1 1 1</scale>
@@ -8222,10 +8222,10 @@
         </link>
       </model>
       <model name='marker5'>
-        <pose frame=''>4.2689 -0.04 0.4723 0 -0 0</pose>
+        <pose frame=''>4.2689 -0.04 0.4723 0 -0 0.5236</pose>
         <scale>1 1 1</scale>
         <link name='alvar_marker_5::marker'>
-          <pose frame=''>4.2689 -0.04 0.4723 0 1.57 0</pose>
+          <pose frame=''>4.2689 -0.04 0.4723 0 1.57 0.5236</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
@@ -9687,7 +9687,7 @@
     </state>
     <gui fullscreen='0'>
       <camera name='user_camera'>
-        <pose frame=''>0.038923 -7.52285 9.6571 0 0.803643 1.36019</pose>
+        <pose frame=''>3.63305 -8.27381 8.84385 0 0.803643 1.36019</pose>
         <view_controller>orbit</view_controller>
         <projection_type>perspective</projection_type>
       </camera>

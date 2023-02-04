@@ -488,10 +488,9 @@ class StateMachine():
 
     class state(Enum):
         sInit = 0
-        sScanSurrounding = 1
+        sGoToHome = 1
         sTaskCompleted = 2
-        sLookDown = 3
-        sRobotReached = 4
+
 
     def state_machine(self): 
         global look
@@ -506,7 +505,8 @@ class StateMachine():
             self.transit = True
         
             '''assign_function_to_state(funtion, state)'''
-            self.assign_function_to_state(drive.go_to_home, self.state.sInit)
+            self.assign_function_to_state(drive.sInit, self.state.sInit)
+            self.assign_function_to_state(drive.go_to_home, self.state.sGoToHome)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -515,7 +515,15 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToHome)
+
+            #sGoToHome
+            self.state_transition(self.state.sGoToHome, self.event.eNone, self.state.sGoToHome)
+            self.state_transition(self.state.sGoToHome, self.event.eMoving, self.state.sGoToHome)
             self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sTaskCompleted)
+
+            #sTaskCompleted
+            self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
 
             sleep(1)
 
@@ -526,19 +534,24 @@ class DriveToTarget():
         global vel
         global comm  
         global robot
+
+    
+    def sInit(self):
+        return sm.event.eTargetReached
     
     def go_to_home(self):
 
         if cb.move_base_result == 0:
             angle = math.pi/2
             x = 1.86715
-            y = -2.0
+            y = -2.5
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
             robot.move_base_client(x,y,qz,qw)
             self.state_result = comm.move_base_action_client.get_state()
             print(self.state_result)
             return sm.event.eNone
+        
         elif cb.move_base_result  == 3:
             cb.move_base_result = 0
             return sm.event.eTargetReached
@@ -570,7 +583,7 @@ if __name__ == '__main__':
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
-    rospy.init_node('pick_and_place')
+    rospy.init_node('dtive_to_target')
     
     # goal_point_head = PointHeadActionGoal()
     
