@@ -542,14 +542,16 @@ class DriveToTarget():
     def go_to_home(self):
 
         if cb.move_base_result == 0:
+            #home position value
             angle = math.pi/2
             x = 1.86715
             y = -2.5
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
+
+            #move to home position
             robot.move_base_client(x,y,qz,qw)
-            self.state_result = comm.move_base_action_client.get_state()
-            print(self.state_result)
+
             return sm.event.eNone
         
         elif cb.move_base_result  == 3:
