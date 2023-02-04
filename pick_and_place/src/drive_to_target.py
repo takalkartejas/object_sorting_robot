@@ -298,11 +298,38 @@ class RobotFunctions():
     def calculate_table_target_pos(self):
         
         # x at the center of the table
-        self.table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
+        table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
 
         # y 0.7 meter ahead of the table 
-        self.table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - 0.7
-   
+        table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - 0.7
+
+        return table_target_x, table_target_y
+    
+    def calulate_angle_of_point(self,x2,y2):
+
+        self.update_robot_map_values()
+
+        x1 = robot_pose.x
+        y1 = robot_pose.y
+
+        #random point along x axis of robot
+        x3 = x1 + 1
+        y3 = y1
+
+        #calculate angle using 3 point method
+        d12 = math.sqrt((x2 - x1)**2 + (y2- y1)**2)
+        d23 = math.sqrt((x3 - x2)**2 + (y3- y2)**2)
+        d13 = math.sqrt((x3 - x1)**2 + (y3- y1)**2)
+
+        angle = math.acos((d12**2 + d13**2 - d23**2)/(2*d12*d13))
+        angle = angle *180/math.pi
+
+        #check quadrant and adjust angle
+        if y2 - y1 < 0:
+            angle = 360 -angle 
+        
+        return angle
+
 
 '''................................. this class handles all laser related functions ............................'''
 class LaserModel(object):
@@ -601,6 +628,52 @@ class DriveToTarget():
             print('move base failed')
             cb.move_base_result = 0
             return sm.event.eNone
+
+    def look_to_table(self):
+
+        if sm.Event == sm.event.eTargetReached:
+            robot.calculate_robot_angle()
+            self.target_angle = robot.robot_map_angle
+            return(sm.event.eTurn360)
+
+        elif self.look_towards_z < 0.8:
+            self.look_towards_z = 1.0
+            robot.look_towards(1.0, 0, self.look_towards_z)
+            return(sm.event.eTargetReached)
+
+        else:
+            self.look_towards_z = self.look_towards_z - 0.3   
+            return(sm.event.eLookDown)
+    
+    def turn_360(self):
+        global robot
+         # assign the target_angle in the function calling this function
+        robot.calculate_robot_angle()
+        target_angle = self.target_angle 
+        robot.print_marker(2000) 
+        # print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
+        move = RobotMovement()
+        move.robot_turn_left(0.6)
+        rospy.sleep(0.2)
+
+        #lower limit and upper limit
+        ll = 20
+        ul = -0.5
+        # the following sert of lines handels the suddent transition from 360 to 0,...
+        #  the upper limit becomes x + 360 and lower limit x + 360 -15
+        # the current angle is also x + 360 within 0 to 15
+        if target_angle < ll:
+            target_angle = target_angle + 360
+            if robot.robot_map_angle <ll:
+                current_angle = robot.robot_map_angle + 360
+            else: 
+                current_angle = robot.robot_map_angle
+        else:
+            current_angle = robot.robot_map_angle
+        if target_angle - ll < current_angle < target_angle + ul:
+            return sm.event.eLookDown
+        else:
+            return sm.event.eMoving
 
 
     def task_completed(self):
