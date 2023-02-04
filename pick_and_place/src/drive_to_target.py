@@ -297,6 +297,7 @@ class RobotFunctions():
 
     def calculate_table_target_pos(self):
         
+        self.update_all_markers()
         # x at the center of the table
         table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
 
@@ -548,6 +549,7 @@ class StateMachine():
         eTurn360 = 2
         eMoving = 3
         eLookDown = 4
+        eTurn = 5
 
     class state(Enum):
         sInit = 0
@@ -632,20 +634,20 @@ class DriveToTarget():
     def look_to_table(self):
 
         if sm.Event == sm.event.eTargetReached:
-            robot.calculate_robot_angle()
-            self.target_angle = robot.robot_map_angle
-            return(sm.event.eTurn360)
+            target_x, target_y = robot.calculate_table_target_pos()
+            self.target_angle = robot.calulate_angle_of_point(target_x,target_y)
+            return(sm.event.eTurn)
 
-        elif self.look_towards_z < 0.8:
-            self.look_towards_z = 1.0
-            robot.look_towards(1.0, 0, self.look_towards_z)
-            return(sm.event.eTargetReached)
+        # elif self.look_towards_z < 0.8:
+        #     self.look_towards_z = 1.0
+        #     robot.look_towards(1.0, 0, self.look_towards_z)
+        #     return(sm.event.eTargetReached)
 
-        else:
-            self.look_towards_z = self.look_towards_z - 0.3   
-            return(sm.event.eLookDown)
+        # else:
+        #     self.look_towards_z = self.look_towards_z - 0.3   
+        #     return(sm.event.eLookDown)
     
-    def turn_360(self):
+    def turn_towards_angle(self):
         global robot
          # assign the target_angle in the function calling this function
         robot.calculate_robot_angle()
