@@ -657,9 +657,7 @@ class DriveToTarget():
         target_angle = self.target_angle 
          
         print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
-        move = RobotMovement()
-        move.robot_turn_left(0.4)
-        rospy.sleep(0.2)
+
 
         #lower limit and upper limit
         ll = 10
@@ -675,6 +673,15 @@ class DriveToTarget():
                 current_angle = robot.robot_map_angle
         else:
             current_angle = robot.robot_map_angle
+
+        move = RobotMovement()
+        # check angle before turning
+        if target_angle > current_angle:
+            move.robot_turn_left(0.4)
+        else:
+            move.robot_turn_right(0.4)    
+        rospy.sleep(0.2)
+
         if target_angle - ll < current_angle < target_angle + ul:
             return sm.event.eTargetReached
         else:
