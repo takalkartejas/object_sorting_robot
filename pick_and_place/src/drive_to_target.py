@@ -266,6 +266,37 @@ class RobotFunctions():
                         + str(qw))
                     else:
                         print('None')
+
+
+    def hard_code_marker_positions(self):
+
+        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        #right marker of pick table
+        self.markers_pose[7].x = 2.1922
+        self.markers_pose[7].y = -0.7927
+        self.markers_pose[7].z = 0.6708
+
+        #left marker of pick table
+        self.markers_pose[8].x = 1.542
+        self.markers_pose[8].y = -0.8337
+        self.markers_pose[8].z = 0.691
+
+        self.table_angle = 90
+
+        #pringles drop location
+        self.markers_pose[5].x = 3.269
+        self.markers_pose[5].y = -1.04
+        self.markers_pose[5].z = 0.4723
+        self.pringle_bin_angle = 30
+
+        #cans drop location
+        self.markers_pose[6].x = 3.179
+        self.markers_pose[6].y = -0.3832
+        self.markers_pose[6].z = 0.775
+        self.can_bin_angle = 45
+
+    # def calculate_table_target_pos(self):
+
    
 
 '''................................. this class handles all laser related functions ............................'''
