@@ -295,8 +295,13 @@ class RobotFunctions():
         self.markers_pose[6].z = 0.775
         self.can_bin_angle = 45
 
-    # def calculate_table_target_pos(self):
+    def calculate_table_target_pos(self):
+        
+        # x at the center of the table
+        self.table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
 
+        # y 0.7 meter ahead of the table 
+        self.table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - 0.7
    
 
 '''................................. this class handles all laser related functions ............................'''
