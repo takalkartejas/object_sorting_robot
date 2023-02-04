@@ -32,6 +32,7 @@ import tf2_geometry_msgs
 # import robot functions class
 from robot_functions import RobotFunctions
 
+
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
 marker = 0
@@ -351,7 +352,6 @@ class LaserModel(object):
     #     #-45 position
         
 
-
 ''' ....................................this class handles all robot movement related functions.......................'''
         
 class RobotMovement(object):
@@ -452,7 +452,7 @@ class CallBack():
 class StateMachine():
     def __init__(self):
         
-        global pap
+        global drive
 
         self.State = self.state.sInit
         self.Event = self.event.eNone
@@ -506,8 +506,8 @@ class StateMachine():
             self.transit = True
         
             '''assign_function_to_state(funtion, state)'''
-            self.assign_function_to_state(pap.go_to_home, self.state.sInit)
-            self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
+            self.assign_function_to_state(drive.go_to_home, self.state.sInit)
+            self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -521,7 +521,7 @@ class StateMachine():
 
 
 
-class PickAndPlace():
+class DriveToTarget():
     def __init__(self):
         global vel
         global comm  
@@ -564,7 +564,8 @@ if __name__ == '__main__':
     sm = StateMachine()  
     robot = RobotFunctions()
     comm = CommunicationChannels()
-    pap = PickAndPlace()
+    drive = DriveToTarget()
+
     '''rospy related content'''
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
