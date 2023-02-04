@@ -544,7 +544,9 @@ class StateMachine():
     class state(Enum):
         sInit = 0
         sGoToHome = 1
-        sTaskCompleted = 2
+        sLookToTable = 2
+        sTurnTowardsAngle =3
+        sTaskCompleted = 4
 
 
     def state_machine(self): 
@@ -563,6 +565,8 @@ class StateMachine():
             self.assign_function_to_state(drive.sInit, self.state.sInit)
             self.assign_function_to_state(drive.go_to_home, self.state.sGoToHome)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
+            self.assign_function_to_state(drive.look_to_table, self.state.sLookToTable)
+            self.assign_function_to_state(drive.turn_towards_angle, self.state.sTurnTowardsAngle)
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -575,10 +579,19 @@ class StateMachine():
             #sGoToHome
             self.state_transition(self.state.sGoToHome, self.event.eNone, self.state.sGoToHome)
             self.state_transition(self.state.sGoToHome, self.event.eMoving, self.state.sGoToHome)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sLookToTable)
+
+            #sLookToTable
+            self.state_transition(self.state.sLookToTable, self.event.eNone, self.state.sLookToTable)
+            self.state_transition(self.state.sInit, self.event.eTurn, self.state.sTurnTowardsAngle)
+
+            #sTurnTowardsAngle
+            self.state_transition(self.state.sTurnTowardsAngle, self.event.eMoving, self.state.sTurnTowardsAngle)
+            self.state_transition(self.state.sTurnTowardsAngle, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
+
 
             sleep(1)
 
@@ -642,15 +655,15 @@ class DriveToTarget():
          # assign the target_angle in the function calling this function
         robot.calculate_robot_angle()
         target_angle = self.target_angle 
-        robot.print_marker(2000) 
-        # print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
+         
+        print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
         move = RobotMovement()
-        move.robot_turn_left(0.6)
+        move.robot_turn_left(0.4)
         rospy.sleep(0.2)
 
         #lower limit and upper limit
-        ll = 20
-        ul = -0.5
+        ll = 10
+        ul = 10
         # the following sert of lines handels the suddent transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
@@ -663,7 +676,7 @@ class DriveToTarget():
         else:
             current_angle = robot.robot_map_angle
         if target_angle - ll < current_angle < target_angle + ul:
-            return sm.event.eLookDown
+            return sm.event.eTargetReached
         else:
             return sm.event.eMoving
 
