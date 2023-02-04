@@ -532,7 +532,7 @@ class PickAndPlace():
         if cb.move_base_result == 0:
             angle = math.pi/2
             x = 1.86715
-            y = -2.3
+            y = -2.0
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
             robot.move_base_client(x,y,qz,qw)

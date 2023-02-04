@@ -424,8 +424,9 @@ class DropObject():
 
     def LookTarget(self):
         global robot, marker
-        robot.print_marker(0)
-        robot.check_id_detection(0)
+        self.id = 5
+        robot.print_marker(self.id)
+        robot.check_id_detection(self.id)
         print(robot.target_id_detected)
         if robot.target_id_detected == True:
             robot.update_all_markers()
@@ -440,10 +441,10 @@ class DropObject():
     def move_to(self):
         global Manipulator_movement
         Manipulator_movement = False
-        print (robot.markers_pose[0].x, robot.markers_pose[0].y, robot.markers_pose[0].z)
-        x = robot.markers_pose[0].x 
-        y = robot.markers_pose[0].y
-        z = robot.markers_pose[0].z + 0.2
+        print (robot.markers_pose[self.id].x, robot.markers_pose[self.id].y, robot.markers_pose[self.id].z)
+        x = robot.markers_pose[self.id].x - 0.15
+        y = robot.markers_pose[self.id].y
+        z = robot.markers_pose[self.id].z + 0.3
         roll = 1.57
         pitch = 0
         yaw = 0
