@@ -330,6 +330,22 @@ class RobotFunctions():
             angle = 360 -angle 
         
         return angle
+    
+    def check_id_detection(self, target_id):
+        global marker, id
+        marker1 = marker  
+        self.id7_detected = False  
+        self.id8_detected = False
+        self.target_id_detected = False       
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+                    id = marker1.markers[i].id 
+                    if id == 7:
+                        self.id7_detected = True
+                    elif id == 8:
+                        self.id8_detected = True
+                    elif id == target_id:
+                        self.target_id_detected = True
 
 
 '''................................. this class handles all laser related functions ............................'''
@@ -539,15 +555,15 @@ class StateMachine():
         eTurn360 = 2
         eMoving = 3
         eLookDown = 4
-        eTurn = 5
+
 
     class state(Enum):
         sInit = 0
         sGoToHome = 1
-        sLookToTable = 2
-        sTurnTowardsAngle =3
-        sTaskCompleted = 4
-
+        sTurnTo90 = 2
+        sTaskCompleted = 3
+        sLook78 = 4
+        sTurnToTarget = 5
 
     def state_machine(self): 
         global look
@@ -565,8 +581,10 @@ class StateMachine():
             self.assign_function_to_state(drive.sInit, self.state.sInit)
             self.assign_function_to_state(drive.go_to_home, self.state.sGoToHome)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
-            self.assign_function_to_state(drive.look_to_table, self.state.sLookToTable)
-            self.assign_function_to_state(drive.turn_towards_angle, self.state.sTurnTowardsAngle)
+            self.assign_function_to_state(drive.turn_to_90, self.state.sTurnTo90)
+            self.assign_function_to_state(drive.look_7_8, self.state.sLook78)
+            self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
+
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -579,15 +597,20 @@ class StateMachine():
             #sGoToHome
             self.state_transition(self.state.sGoToHome, self.event.eNone, self.state.sGoToHome)
             self.state_transition(self.state.sGoToHome, self.event.eMoving, self.state.sGoToHome)
-            self.state_transition(self.state.sGoToHome, self.event.eTargetReached, self.state.sLookToTable)
+            self.state_transition(self.state.sGoToHome, self.event.eTargetReached, self.state.sTurnTo90)
 
-            #sLookToTable
-            self.state_transition(self.state.sLookToTable, self.event.eNone, self.state.sLookToTable)
-            self.state_transition(self.state.sLookToTable, self.event.eTurn, self.state.sTurnTowardsAngle)
+            #sTurnTo90
+            self.state_transition(self.state.sTurnTo90, self.event.eMoving, self.state.sTurnTo90)
+            self.state_transition(self.state.sTurnTo90, self.event.eTargetReached, self.state.sLook78)
 
-            #sTurnTowardsAngle
-            self.state_transition(self.state.sTurnTowardsAngle, self.event.eMoving, self.state.sTurnTowardsAngle)
-            self.state_transition(self.state.sTurnTowardsAngle, self.event.eTargetReached, self.state.sTaskCompleted)
+            #sLook78
+            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTurnToTarget)
+
+            #sTurnToTarget
+
+            self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
+            self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -603,9 +626,13 @@ class DriveToTarget():
         global comm  
         global robot
 
+        self.look_x =1.0
+        self.look_y =0.0
+        self.look_z =0.7
+        
     
     def sInit(self):
-        robot.look_towards(1,0,0.7)
+        robot.look_towards(self.look_x,self.look_y,self.look_z)
         return sm.event.eTargetReached
     
     def go_to_home(self):
@@ -635,15 +662,9 @@ class DriveToTarget():
             cb.move_base_result = 0
             return sm.event.eNone
 
-    def look_to_table(self):
+    def turn_to_90(self):
+        self.target_angle = 90
 
-        if sm.Event == sm.event.eTargetReached:
-            self.target_angle = 90
-            return(sm.event.eTurn)
-    
-    def turn_towards_angle(self):
-        global robot
-         # assign the target_angle in the function calling this function
         robot.calculate_robot_angle()
         target_angle = self.target_angle 
          
@@ -677,7 +698,69 @@ class DriveToTarget():
             return sm.event.eTargetReached
         else:
             return sm.event.eMoving
+        
 
+    def look_7_8(self):
+        robot.update_all_markers()
+        robot.check_id_detection(9)
+
+        if robot.id7_detected == True and robot.id8_detected == True:
+            return sm.event.eTargetReached
+
+        elif robot.id7_detected == False  and robot.id8_detected == False:
+            self.look_z -= 0.05
+            return sm.event.eMoving
+        
+        elif robot.id8_detected == True:
+            self.look_y -=0.05
+            return sm.event.eMoving
+
+        elif robot.id7_detected == True:
+            self.look_y +=0.05
+            return sm.event.eMoving
+
+        robot.look_towards(self.look_x, self.look_y, self.look_z)    
+
+    def turn_to_target_pose(self):
+
+        if sm.Event == sm.event.eTargetReached:
+            targetx, targety = robot.calculate_table_target_pos()
+            self.target_angle = robot.calulate_angle_of_point(targetx, targety)
+        
+         # assign the target_angle in the function calling this function
+        robot.calculate_robot_angle()
+        target_angle = self.target_angle 
+         
+        print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
+
+
+        #lower limit and upper limit
+        ll = 5
+        ul = 5
+        # the following sert of lines handels the suddent transition from 360 to 0,...
+        #  the upper limit becomes x + 360 and lower limit x + 360 -15
+        # the current angle is also x + 360 within 0 to 15
+        if target_angle < ll:
+            target_angle = target_angle + 360
+            if robot.robot_map_angle <ll:
+                current_angle = robot.robot_map_angle + 360
+            else: 
+                current_angle = robot.robot_map_angle
+        else:
+            current_angle = robot.robot_map_angle
+
+        move = RobotMovement()
+        # check angle before turning
+        if target_angle > current_angle:
+            move.robot_turn_left(0.4)
+        else:
+            move.robot_turn_right(0.4)    
+        rospy.sleep(0.2)
+
+        if target_angle - ll < current_angle < target_angle + ul:
+            return sm.event.eTargetReached
+        else:
+            return sm.event.eMoving
 
     def task_completed(self):
         return sm.event.eTargetReached
