@@ -445,10 +445,10 @@ class RobotMovement(object):
         laser.set_angle_inc(scan.angle_increment)
         self.obstacle = laser.check_obstacle()
 
-    def robot_forward(self):
+    def robot_forward(self, x):
         self.check_obstacle()
         if self.obstacle == False:
-            vel.linear.x = 0.2
+            vel.linear.x = x
             vel.angular.z =0
             print('moving forward')
             comm.pub.publish(vel)
@@ -565,6 +565,7 @@ class StateMachine():
         sTaskCompleted = 3
         sLook78 = 4
         sTurnToTarget = 5
+        sMoveToTarget = 6
 
     def state_machine(self): 
         global look
@@ -585,6 +586,7 @@ class StateMachine():
             self.assign_function_to_state(drive.turn_to_90, self.state.sTurnTo90)
             self.assign_function_to_state(drive.look_7_8, self.state.sLook78)
             self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
+            self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
 
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -612,7 +614,12 @@ class StateMachine():
             #sTurnToTarget
 
             self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
-            self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
+
+            #sMoveToTarget
+            self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
+            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTaskCompleted)
+            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -732,8 +739,8 @@ class DriveToTarget():
     def turn_to_target_pose(self):
 
         if sm.Event == sm.event.eTargetReached:
-            targetx, targety = robot.calculate_table_target_pos()
-            self.target_angle = robot.calulate_angle_of_point(targetx, targety)
+            self.targetx, self.targety = robot.calculate_table_target_pos()
+            self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
         
          # assign the target_angle in the function calling this function
         robot.calculate_robot_angle()
@@ -757,7 +764,7 @@ class DriveToTarget():
         else:
             current_angle = robot.robot_map_angle
 
-        move = RobotMovement()
+        
         # check angle before turning
         if target_angle > current_angle:
             move.robot_turn_left(0.4)
@@ -769,6 +776,29 @@ class DriveToTarget():
             return sm.event.eTargetReached
         else:
             return sm.event.eMoving
+    
+    def move_to_target(self):
+        robot.update_robot_map_values()
+
+        #upper and lower limits
+        ul = 0.15
+        ll = 0.15
+        
+        #extreme limits
+        xl = 0.3
+        yl = 0.2
+
+        if self.targetx + ul >  robot.robot_map.x > self.targetx - ll and self.targety + ul >  robot.robot_map.y > self.targety - ll:
+            return sm.event.eTargetReached
+       
+        elif self.targetx + xl < robot.robot_map.x or self.targetx - xl > robot.robot_map.x or self.targety + yl < robot.robot_map.y:
+            return sm.event.eError
+        
+        else:
+            move.robot_forward(0.2)
+            return sm.event.eMoving
+
+
 
     def task_completed(self):
         return sm.event.eTargetReached
@@ -783,6 +813,7 @@ if __name__ == '__main__':
     robot = RobotFunctions()
     comm = CommunicationChannels()
     drive = DriveToTarget()
+    move = RobotMovement()
 
     '''rospy related content'''
     comm.InitAllSubcribers()
