@@ -321,14 +321,14 @@ class RobotFunctions():
         self.markers_pose[6].z = 0.775
         self.can_bin_angle = 45
 
-    def calculate_table_target_pos(self):
+    def calculate_table_target_pos(self, dist):
         
         self.update_all_markers()
         # x at the center of the table
         table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
 
         # y 0.7 meter ahead of the table 
-        table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - 0.7
+        table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - dist
         print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
         return table_target_x, table_target_y
     
@@ -682,8 +682,7 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             angle = math.pi/2
-            x = 1.86715
-            y = -2.5
+            x, y = robot.calculate_table_target_pos(1.3)
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
 
@@ -775,7 +774,7 @@ class DriveToTarget():
     def turn_to_target_pose(self):
 
         if sm.Event == sm.event.eTargetReached:
-            self.targetx, self.targety = robot.calculate_table_target_pos()
+            self.targetx, self.targety = robot.calculate_table_target_pos(0.7)
             self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
         
          # assign the target_angle in the function calling this function
