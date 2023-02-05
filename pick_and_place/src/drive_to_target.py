@@ -295,6 +295,32 @@ class RobotFunctions():
         self.markers_pose[6].z = 0.775
         self.can_bin_angle = 45
 
+    def hard_code_marker_positions_simulation(self):
+        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        #right marker of pick table
+        self.markers_pose[7].x = 0.1923
+        self.markers_pose[7].y = 1.207
+        self.markers_pose[7].z = 0.6708
+
+        #left marker of pick table
+        self.markers_pose[8].x = -0.458
+        self.markers_pose[8].y = 1.166
+        self.markers_pose[8].z = 0.691
+
+        self.table_angle = 90
+
+        #pringles drop location
+        self.markers_pose[5].x = 1.26
+        self.markers_pose[5].y = 1.0
+        self.markers_pose[5].z = 0.4723
+        self.pringle_bin_angle = 30
+
+        #cans drop location
+        self.markers_pose[6].x = -2.168
+        self.markers_pose[6].y = -0.78
+        self.markers_pose[6].z = 0.775
+        self.can_bin_angle = 45
+
     def calculate_table_target_pos(self):
         
         self.update_all_markers()
@@ -648,6 +674,7 @@ class DriveToTarget():
     
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
+        robot.hard_code_marker_positions_simulation()
         return sm.event.eTargetReached
     
     def go_to_home(self):
