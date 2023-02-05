@@ -303,7 +303,7 @@ class RobotFunctions():
 
         # y 0.7 meter ahead of the table 
         table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - 0.7
-
+        print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
         return table_target_x, table_target_y
     
     def calulate_angle_of_point(self,x2,y2):
@@ -555,6 +555,7 @@ class StateMachine():
         eTurn360 = 2
         eMoving = 3
         eLookDown = 4
+        eError = 5
 
 
     class state(Enum):
@@ -606,6 +607,7 @@ class StateMachine():
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
             self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTurnToTarget)
+            self.state_transition(self.state.sLook78, self.event.eError, self.state.sLook78)
 
             #sTurnToTarget
 
@@ -628,7 +630,7 @@ class DriveToTarget():
 
         self.look_x =1.0
         self.look_y =0.0
-        self.look_z =0.7
+        self.look_z =0.9
         
     
     def sInit(self):
@@ -672,8 +674,8 @@ class DriveToTarget():
 
 
         #lower limit and upper limit
-        ll = 10
-        ul = 10
+        ll = 5
+        ul = 5
         # the following sert of lines handels the suddent transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
@@ -703,9 +705,15 @@ class DriveToTarget():
     def look_7_8(self):
         robot.update_all_markers()
         robot.check_id_detection(9)
-
+        robot.look_towards(self.look_x, self.look_y, self.look_z) 
         if robot.id7_detected == True and robot.id8_detected == True:
             return sm.event.eTargetReached
+        
+        elif self.look_z < 0.2:
+            self.look_x = 1.0
+            self.look_y = 0.0
+            self.look_z = 0.9
+            return sm.event.eError
 
         elif robot.id7_detected == False  and robot.id8_detected == False:
             self.look_z -= 0.05
@@ -718,8 +726,8 @@ class DriveToTarget():
         elif robot.id7_detected == True:
             self.look_y +=0.05
             return sm.event.eMoving
-
-        robot.look_towards(self.look_x, self.look_y, self.look_z)    
+        
+           
 
     def turn_to_target_pose(self):
 
