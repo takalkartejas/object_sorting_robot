@@ -310,8 +310,8 @@ class RobotFunctions():
 
         self.update_robot_map_values()
 
-        x1 = robot_pose.x
-        y1 = robot_pose.y
+        x1 = self.robot_map.x
+        y1 = self.robot_map.y
 
         #random point along x axis of robot
         x3 = x1 + 1
@@ -579,11 +579,11 @@ class StateMachine():
             #sGoToHome
             self.state_transition(self.state.sGoToHome, self.event.eNone, self.state.sGoToHome)
             self.state_transition(self.state.sGoToHome, self.event.eMoving, self.state.sGoToHome)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sLookToTable)
+            self.state_transition(self.state.sGoToHome, self.event.eTargetReached, self.state.sLookToTable)
 
             #sLookToTable
             self.state_transition(self.state.sLookToTable, self.event.eNone, self.state.sLookToTable)
-            self.state_transition(self.state.sInit, self.event.eTurn, self.state.sTurnTowardsAngle)
+            self.state_transition(self.state.sLookToTable, self.event.eTurn, self.state.sTurnTowardsAngle)
 
             #sTurnTowardsAngle
             self.state_transition(self.state.sTurnTowardsAngle, self.event.eMoving, self.state.sTurnTowardsAngle)
@@ -605,6 +605,7 @@ class DriveToTarget():
 
     
     def sInit(self):
+        robot.look_towards(1,0,0.7)
         return sm.event.eTargetReached
     
     def go_to_home(self):
@@ -637,18 +638,8 @@ class DriveToTarget():
     def look_to_table(self):
 
         if sm.Event == sm.event.eTargetReached:
-            target_x, target_y = robot.calculate_table_target_pos()
-            self.target_angle = robot.calulate_angle_of_point(target_x,target_y)
+            self.target_angle = 90
             return(sm.event.eTurn)
-
-        # elif self.look_towards_z < 0.8:
-        #     self.look_towards_z = 1.0
-        #     robot.look_towards(1.0, 0, self.look_towards_z)
-        #     return(sm.event.eTargetReached)
-
-        # else:
-        #     self.look_towards_z = self.look_towards_z - 0.3   
-        #     return(sm.event.eLookDown)
     
     def turn_towards_angle(self):
         global robot
@@ -656,7 +647,7 @@ class DriveToTarget():
         robot.calculate_robot_angle()
         target_angle = self.target_angle 
          
-        print('\n target= ' + str(target_angle) + ' angle = ' +  str(self.robot_map_angle))
+        print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
 
 
         #lower limit and upper limit
