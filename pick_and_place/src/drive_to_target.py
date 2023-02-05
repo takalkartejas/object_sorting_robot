@@ -545,6 +545,11 @@ class StateMachine():
             self.assign =False
 
     def state_transition(self,PrevState, event, NextState):
+
+        #it is important to know previous state when a state can be called by different states
+        if PrevState != NextState:
+            self.previous_state = PrevState
+
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
@@ -554,7 +559,7 @@ class StateMachine():
         eTargetReached = 1
         eTurn360 = 2
         eMoving = 3
-        eLookDown = 4
+        eLook78 = 4
         eError = 5
 
 
@@ -604,7 +609,8 @@ class StateMachine():
 
             #sTurnTo90
             self.state_transition(self.state.sTurnTo90, self.event.eMoving, self.state.sTurnTo90)
-            self.state_transition(self.state.sTurnTo90, self.event.eTargetReached, self.state.sLook78)
+            self.state_transition(self.state.sTurnTo90, self.event.eLook78, self.state.sLook78)
+            self.state_transition(self.state.sTurnTo90, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
@@ -619,7 +625,7 @@ class StateMachine():
             #sMoveToTarget
             self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
             self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTaskCompleted)
-            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnTo90)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -704,7 +710,10 @@ class DriveToTarget():
         rospy.sleep(0.2)
 
         if target_angle - ll < current_angle < target_angle + ul:
-            return sm.event.eTargetReached
+            if sm.previous_state == sm.state.sMoveToTarget:
+                return sm.event.eTargetReached
+            else:
+                return sm.event.eLook78
         else:
             return sm.event.eMoving
         
