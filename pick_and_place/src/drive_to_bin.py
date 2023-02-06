@@ -686,13 +686,13 @@ class StateMachine():
 
             #sLookToMarker
             self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
-            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTurnToTarget)
             self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
 
-            # #sTurnToTarget
+            #sTurnToTarget
 
-            # self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
-            # self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
+            self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
+            self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
 
             #sMoveToTarget
             self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
@@ -781,18 +781,18 @@ class DriveToTarget():
         
            
 
-    # def turn_to_target_pose(self):
+    def turn_to_target_pose(self):
 
-    #     if sm.Event == sm.event.eTargetReached:
-    #         self.targetx, self.targety = robot.calculate_bin_target_pose(0.8)
-    #         self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
+        if sm.Event == sm.event.eTargetReached:
+            self.targetx, self.targety = robot.calculate_bin_target_pose(0.8)
+            self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
 
-    #     # assign the target_angle in the function calling this function
-    #     success = robot.turn_to_target(self.target_angle)
-    #     if success == True:
-    #         return sm.event.eTargetReached
-    #     else:
-    #         return sm.event.eMoving
+        # assign the target_angle in the function calling this function
+        success = robot.turn_to_target(self.target_angle)
+        if success == True:
+            return sm.event.eTargetReached
+        else:
+            return sm.event.eMoving
     
     def move_to_target(self):
         robot.update_robot_map_values()
