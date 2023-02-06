@@ -307,19 +307,19 @@ class RobotFunctions():
         self.markers_pose[8].y = 1.166
         self.markers_pose[8].z = 0.691
 
-        self.table_angle = 90
+        self.table_angle = 90*math.pi/180
 
         #pringles drop location
         self.markers_pose[5].x = 1.26
         self.markers_pose[5].y = 1.0
         self.markers_pose[5].z = 0.4723
-        self.pringle_bin_angle = 30
+        self.pringle_bin_angle = 30*math.pi/180
 
         #cans drop location
         self.markers_pose[6].x = -2.168
-        self.markers_pose[6].y = -0.78
+        self.markers_pose[6].y = -1.78
         self.markers_pose[6].z = 0.775
-        self.can_bin_angle = 45
+        self.can_bin_angle = 225*math.pi/180
 
     def calculate_table_target_pos(self, dist):
         
@@ -331,6 +331,17 @@ class RobotFunctions():
         table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - dist
         print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
         return table_target_x, table_target_y
+    
+    def calculate_bin_target_pose(self, dist):
+
+        if cb.target_bin ==5:
+            self.bin_angle = self.pringle_bin_angle
+        else:
+            self.bin_angle = self.can_bin_angle
+
+        target_x = self.markers_pose[cb.target_bin].x -  dist*math.cos(self.bin_angle)
+        target_y = self.markers_pose[cb.target_bin].y -  dist*math.sin(self.bin_angle)
+        return target_x, target_y
     
     def calulate_angle_of_point(self,x2,y2):
 
@@ -544,10 +555,11 @@ class CallBack():
     def __init__(self):
         global marker
         self.move_base_result = 0
+        self.target_bin = 6
+
     def marker_angle_callback(self, angle1):
         global angle
         angle = angle1.data
-        
         
     def actioncallback(self, values):
         global ResetTSC
@@ -623,13 +635,13 @@ class StateMachine():
 
     class state(Enum):
         sInit = 0
-        sGoToHome = 1
-        sTurnTo90 = 2
+        sGoToPrepose = 1
+        sTurnToAngle = 2
         sTaskCompleted = 3
-        sLook78 = 4
+        sLookToMarker = 4
         sTurnToTarget = 5
         sMoveToTarget = 6
-        sTurnToTableCenter = 7
+        sTurnToMarker = 7
 
     def state_machine(self): 
         global look
@@ -645,13 +657,13 @@ class StateMachine():
         
             '''assign_function_to_state(funtion, state)'''
             self.assign_function_to_state(drive.sInit, self.state.sInit)
-            self.assign_function_to_state(drive.go_to_home, self.state.sGoToHome)
+            self.assign_function_to_state(drive.go_to_prepose, self.state.sGoToPrepose)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
-            self.assign_function_to_state(drive.turn_to_90, self.state.sTurnTo90)
-            self.assign_function_to_state(drive.look_7_8, self.state.sLook78)
+            self.assign_function_to_state(drive.turn_to_angle, self.state.sTurnToAngle)
+            self.assign_function_to_state(drive.look_to_marker, self.state.sLookToMarker)
             self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
             self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
-            self.assign_function_to_state(drive.turn_to_table_center, self.state.sTurnToTableCenter)
+            self.assign_function_to_state(drive.turn_to_marker, self.state.sTurnToMarker)
 
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -660,22 +672,22 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToHome)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToPrepose)
 
             #sGoToHome
-            self.state_transition(self.state.sGoToHome, self.event.eNone, self.state.sGoToHome)
-            self.state_transition(self.state.sGoToHome, self.event.eMoving, self.state.sGoToHome)
-            self.state_transition(self.state.sGoToHome, self.event.eTargetReached, self.state.sTurnTo90)
+            self.state_transition(self.state.sGoToPrepose, self.event.eNone, self.state.sGoToPrepose)
+            self.state_transition(self.state.sGoToPrepose, self.event.eMoving, self.state.sGoToPrepose)
+            self.state_transition(self.state.sGoToPrepose, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTurnTo90
-            self.state_transition(self.state.sTurnTo90, self.event.eMoving, self.state.sTurnTo90)
-            self.state_transition(self.state.sTurnTo90, self.event.eLook78, self.state.sLook78)
-            self.state_transition(self.state.sTurnTo90, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sTurnToAngle, self.event.eMoving, self.state.sTurnToAngle)
+            self.state_transition(self.state.sTurnToAngle, self.event.eLook78, self.state.sLookToMarker)
+            self.state_transition(self.state.sTurnToAngle, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sLook78
-            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTurnToTarget)
-            self.state_transition(self.state.sLook78, self.event.eError, self.state.sLook78)
+            self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
+            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTurnToTarget)
+            self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
 
             #sTurnToTarget
 
@@ -684,12 +696,12 @@ class StateMachine():
 
             #sMoveToTarget
             self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
-            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToTableCenter)
-            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToTableCenter)
+            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToMarker)
+            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToMarker)
 
             #sTurnToTableCenter
-            self.state_transition(self.state.sTurnToTableCenter, self.event.eMoving, self.state.sTurnToTableCenter)
-            self.state_transition(self.state.sTurnToTableCenter, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sTurnToMarker, self.event.eMoving, self.state.sTurnToMarker)
+            self.state_transition(self.state.sTurnToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -707,7 +719,7 @@ class DriveToTarget():
 
         self.look_x =1.0
         self.look_y =0.0
-        self.look_z =0.9
+        self.look_z =0.8
         
     
     def sInit(self):
@@ -715,15 +727,13 @@ class DriveToTarget():
         robot.hard_code_marker_positions_simulation()
         return sm.event.eTargetReached
     
-    def go_to_home(self):
+    def go_to_prepose(self):
 
         if cb.move_base_result == 0:
             #home position value
-            angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(1.3)
-            x = x + 0.4
-            qw = math.cos(0.5*angle)
-            qz = math.sin(0.5*angle)
+            x, y = robot.calculate_bin_target_pose(1.3)
+            qw = math.cos(0.5*robot.bin_angle)
+            qz = math.sin(0.5*robot.bin_angle)
 
             #move to home position
             robot.move_base_client(x,y,qz,qw)
@@ -742,7 +752,7 @@ class DriveToTarget():
             cb.move_base_result = 0
             return sm.event.eNone
 
-    def turn_to_90(self):
+    def turn_to_angle(self):
 
         self.target_angle = 90
         success = robot.turn_to_target(self.target_angle) 
@@ -755,7 +765,7 @@ class DriveToTarget():
             return sm.event.eMoving
         
 
-    def look_7_8(self):
+    def look_to_marker(self):
         robot.update_all_markers()
         robot.check_id_detection(9)
         robot.look_towards(self.look_x, self.look_y, self.look_z) 
@@ -817,7 +827,7 @@ class DriveToTarget():
             return sm.event.eMoving
 
 
-    def turn_to_table_center(self):
+    def turn_to_marker(self):
         if sm.Event == sm.event.eTargetReached:
             self.targetx, self.targety = robot.calculate_table_target_pos(0.0)
             self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
