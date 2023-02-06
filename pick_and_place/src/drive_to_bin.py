@@ -674,19 +674,19 @@ class StateMachine():
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
             self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToPrepose)
 
-            #sGoToHome
+            #sGoToPrepose
             self.state_transition(self.state.sGoToPrepose, self.event.eNone, self.state.sGoToPrepose)
             self.state_transition(self.state.sGoToPrepose, self.event.eMoving, self.state.sGoToPrepose)
-            self.state_transition(self.state.sGoToPrepose, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sGoToPrepose, self.event.eTargetReached, self.state.sTurnToAngle)
 
-            #sTurnTo90
+            #sTurnToAngle
             self.state_transition(self.state.sTurnToAngle, self.event.eMoving, self.state.sTurnToAngle)
             self.state_transition(self.state.sTurnToAngle, self.event.eLook78, self.state.sLookToMarker)
-            self.state_transition(self.state.sTurnToAngle, self.event.eTargetReached, self.state.sTaskCompleted)
+            # self.state_transition(self.state.sTurnToAngle, self.event.eTargetReached, self.state.sTaskCompleted)
 
-            #sLook78
+            #sLookToMarker
             self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
-            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTurnToTarget)
+            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
             self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
 
             #sTurnToTarget
@@ -699,7 +699,7 @@ class StateMachine():
             self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToMarker)
             self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToMarker)
 
-            #sTurnToTableCenter
+            #sTurnToMarker
             self.state_transition(self.state.sTurnToMarker, self.event.eMoving, self.state.sTurnToMarker)
             self.state_transition(self.state.sTurnToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
 
@@ -753,42 +753,31 @@ class DriveToTarget():
             return sm.event.eNone
 
     def turn_to_angle(self):
-
-        self.target_angle = 90
-        success = robot.turn_to_target(self.target_angle) 
+        angle = robot.bin_angle*180/math.pi
+        success = robot.turn_to_target(angle) 
         if success == True:
-            if sm.previous_state == sm.state.sMoveToTarget:
-                return sm.event.eTargetReached
-            else:
-                return sm.event.eLook78
+            return sm.event.eLook78
         else:
             return sm.event.eMoving
         
 
     def look_to_marker(self):
         robot.update_all_markers()
-        robot.check_id_detection(9)
+        robot.check_id_detection(cb.target_bin)
         robot.look_towards(self.look_x, self.look_y, self.look_z) 
-        if robot.id7_detected == True and robot.id8_detected == True:
+        if robot.target_id_detected == True:
             return sm.event.eTargetReached
         
         elif self.look_z < 0.2:
             self.look_x = 1.0
             self.look_y = 0.0
-            self.look_z = 0.9
+            self.look_z = 0.8
             return sm.event.eError
 
-        elif robot.id7_detected == False  and robot.id8_detected == False:
+        else:
             self.look_z -= 0.05
             return sm.event.eMoving
         
-        elif robot.id8_detected == True:
-            self.look_y -=0.05
-            return sm.event.eMoving
-
-        elif robot.id7_detected == True:
-            self.look_y +=0.05
-            return sm.event.eMoving
         
            
 
