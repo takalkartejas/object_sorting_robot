@@ -145,7 +145,7 @@ class RobotFunctions():
             # The following lines transform the pose to base footprint frame.
             listener = tf.TransformListener()
             try:
-                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(10))
                 (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
             except Exception as e:
                 rospy.logerr('#'*20+"\n\n"+str(e))

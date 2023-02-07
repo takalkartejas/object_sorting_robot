@@ -1,0 +1,8 @@
+#goal
+int32 target_id
+---
+#result
+string final_state
+---
+#feedback
+string current_state

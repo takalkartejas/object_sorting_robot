@@ -32,6 +32,9 @@ import tf2_geometry_msgs
 # import robot functions class
 from robot_functions import RobotFunctions
 
+#for converting to base_footprint
+from geometry_msgs.msg import PoseStamped
+
 
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
@@ -631,6 +634,7 @@ class StateMachine():
         eMoving = 3
         eLook78 = 4
         eError = 5
+        eMoveToMarker = 6
 
 
     class state(Enum):
@@ -661,7 +665,6 @@ class StateMachine():
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(drive.turn_to_angle, self.state.sTurnToAngle)
             self.assign_function_to_state(drive.look_to_marker, self.state.sLookToMarker)
-            self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
             self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
             self.assign_function_to_state(drive.turn_to_marker, self.state.sTurnToMarker)
 
@@ -686,22 +689,19 @@ class StateMachine():
 
             #sLookToMarker
             self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
-            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTurnToTarget)
+            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTurnToMarker)
             self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
 
             #sTurnToTarget
 
-            self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
-            self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
+            self.state_transition(self.state.sTurnToMarker, self.event.eMoving, self.state.sTurnToMarker)
+            self.state_transition(self.state.sTurnToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sTurnToMarker, self.event.eMoveToMarker, self.state.sMoveToTarget)
 
             #sMoveToTarget
             self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
             self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToMarker)
             self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToMarker)
-
-            #sTurnToMarker
-            self.state_transition(self.state.sTurnToMarker, self.event.eMoving, self.state.sTurnToMarker)
-            self.state_transition(self.state.sTurnToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -732,6 +732,7 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             x, y = robot.calculate_bin_target_pose(1.3)
+            y + 0.4
             qw = math.cos(0.5*robot.bin_angle)
             qz = math.sin(0.5*robot.bin_angle)
 
@@ -781,52 +782,39 @@ class DriveToTarget():
         
            
 
-    def turn_to_target_pose(self):
+    def turn_to_marker(self):
 
-        if sm.Event == sm.event.eTargetReached:
-            self.targetx, self.targety = robot.calculate_bin_target_pose(0.8)
-            self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
-
-        # assign the target_angle in the function calling this function
-        success = robot.turn_to_target(self.target_angle)
-        if success == True:
-            return sm.event.eTargetReached
-        else:
+        robot.update_all_markers()
+        marker_base = robot.update_marker_base_value(robot.markers_pose[cb.target_bin])
+        print(marker_base.y)
+        if marker_base.y > 0.1:
+            move.robot_turn_left(0.4)
             return sm.event.eMoving
+        
+        elif marker_base.y < -0.1:
+            move.robot_turn_right(0.4)
+            return sm.event.eMoving
+        
+        else:
+            if sm.previous_state == sm.state.sLookToMarker:
+                return sm.event.eMoveToMarker
+            else:
+                return sm.event.eTargetReached
+        
+            
     
     def move_to_target(self):
         robot.update_robot_map_values()
 
-        #upper and lower limits
-        ul = 0.15
-        ll = 0.15
-        
-        #extreme limits
-        xl = 0.3
-        yl = 0.2
+        robot.update_all_markers()
+        marker_base = robot.update_marker_base_value(robot.markers_pose[cb.target_bin])
 
-        if self.targetx + ul >  robot.robot_map.x > self.targetx - ll and self.targety + ul >  robot.robot_map.y > self.targety - ll:
-            return sm.event.eTargetReached
-       
-        elif self.targetx + xl < robot.robot_map.x or self.targetx - xl > robot.robot_map.x or self.targety + yl < robot.robot_map.y:
-            return sm.event.eError
-        
-        else:
-            move.robot_forward(0.2)
+        if marker_base.x > 0.7:
+            move.robot_forward(0.3)
             return sm.event.eMoving
-
-
-    def turn_to_marker(self):
-        if sm.Event == sm.event.eTargetReached:
-            self.targetx, self.targety = robot.calculate_table_target_pos(0.0)
-            self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
-
-        # assign the target_angle in the function calling this function
-        success = robot.turn_to_target(self.target_angle)
-        if success == True:
-            return sm.event.eTargetReached
         else:
-            return sm.event.eMoving       
+            return sm.event.eTargetReached
+
 
 
     def task_completed(self):
