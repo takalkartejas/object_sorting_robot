@@ -16,6 +16,9 @@ from sensor_msgs.msg import LaserScan                    #scan
 #action clients
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 
+#action server
+from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceFeedback, PickPlaceActionGoal, PickPlaceResult
+
 #publishers
 from geometry_msgs.msg import Twist #servoing_cmd_vel
 #head_controller/point_head_action/goal
@@ -73,7 +76,15 @@ class CommunicationChannels():
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
         self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=5)
-
+   
+    def InitAllActionServers(self):
+        global cb
+        self.table_action_server = actionlib.SimpleActionServer("/driveToTableServer", PickPlaceAction, cb.drive_cb, auto_start = False)
+        self.action_server_name = "/driveToTableServer"
+        self.table_action_server.start()
+        self.table_feedback = PickPlaceFeedback()
+        self.table_result = PickPlaceResult()
+        print('started driveToTableServer')
 
 '''................................. this class handles all robot related functions ............................'''
 class RobotFunctions():
@@ -573,6 +584,16 @@ class CallBack():
     def move_base_cb(self, msg):
         self.move_base_result = msg.status.status
 
+    def drive_cb(self, msg):
+        if 6 < msg.target_id < 9:
+            sm.state_machine_run = True
+            sm.state_machine()
+            comm.table_action_server.set_succeeded(True)
+        else:
+            print('id out of range')
+            comm.table_feedback.current_state = 'id out of range'
+            comm.table_action_server.set_aborted(True)            
+        
 
 '''................................. state machine ....................................'''
 
@@ -595,7 +616,7 @@ class StateMachine():
         '''state_machine'''
         self.TimeSliceCounter = 0
 
-
+        self.state_machine_run = True
 
 
     def assign_function_to_state(self,function, state):
@@ -632,8 +653,8 @@ class StateMachine():
         sTurnToTableCenter = 7
 
     def state_machine(self): 
-        global look
-        while not rospy.is_shutdown():
+        
+        while self.state_machine_run:
             self.TimeSliceCounter += 1
 
             #connect funtions and states here
@@ -830,6 +851,10 @@ class DriveToTarget():
 
 
     def task_completed(self):
+        sm.state_machine_run = False
+        sm.State = sm.state.sInit
+        sm.Event = sm.event.eNone
+        sm.previous_state = sm.state.sInit   
         return sm.event.eTargetReached
 
 
@@ -845,12 +870,13 @@ if __name__ == '__main__':
     move = RobotMovement()
 
     '''rospy related content'''
+    rospy.init_node('dtive_to_table')  
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
-    rospy.init_node('dtive_to_table')
+    comm.InitAllActionServers()
     
     # goal_point_head = PointHeadActionGoal()
     
-    sm.state_machine()
+
     rospy.spin()

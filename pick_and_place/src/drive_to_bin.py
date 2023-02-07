@@ -16,8 +16,12 @@ from sensor_msgs.msg import LaserScan                    #scan
 #action clients
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
 
+#action server
+from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceFeedback, PickPlaceActionGoal, PickPlaceResult
+
 #publishers
 from geometry_msgs.msg import Twist #servoing_cmd_vel
+
 #head_controller/point_head_action/goal
 from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
 
@@ -77,6 +81,14 @@ class CommunicationChannels():
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
         self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=5)
 
+    def InitAllActionServers(self):
+        global cb
+        self.bin_action_server = actionlib.SimpleActionServer("/driveToBinServer", PickPlaceAction, cb.drive_cb, auto_start = False)
+        self.action_server_name = "/driveToBinServer"
+        self.bin_action_server.start()
+        self.bin_feedback = PickPlaceFeedback()
+        self.bin_result = PickPlaceResult()
+        print('started driveToBinServer')
 
 '''................................. this class handles all robot related functions ............................'''
 class RobotFunctions():
@@ -556,9 +568,9 @@ class RobotMovement(object):
 
 class CallBack():
     def __init__(self):
-        global marker
+        global marker, sm
         self.move_base_result = 0
-        self.target_bin = 6
+        self.target_bin = 0
 
     def marker_angle_callback(self, angle1):
         global angle
@@ -588,6 +600,18 @@ class CallBack():
     def move_base_cb(self, msg):
         self.move_base_result = msg.status.status
 
+    def drive_cb(self, msg):
+        if 4 < msg.target_id < 7:
+            self.target_bin = msg.target_id
+            sm.state_machine_run = True
+            sm.state_machine()
+            comm.bin_action_server.set_succeeded(True)
+        else:
+            print('id out of range')
+            comm.bin_feedback.current_state = 'id out of range'
+            comm.bin_action_server.set_aborted(True)            
+        
+
 
 '''................................. state machine ....................................'''
 
@@ -609,6 +633,8 @@ class StateMachine():
         # TCS used in FSM
         '''state_machine'''
         self.TimeSliceCounter = 0
+
+        self.state_machine_run = True
 
 
 
@@ -648,8 +674,8 @@ class StateMachine():
         sTurnToMarker = 7
 
     def state_machine(self): 
-        global look
-        while not rospy.is_shutdown():
+       
+        while self.state_machine_run:
             self.TimeSliceCounter += 1
 
             #connect funtions and states here
@@ -707,7 +733,7 @@ class StateMachine():
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
 
 
-            sleep(2)
+            sleep(1)
 
 
 
@@ -818,6 +844,10 @@ class DriveToTarget():
 
 
     def task_completed(self):
+        sm.state_machine_run = False
+        sm.State = sm.state.sInit
+        sm.Event = sm.event.eNone
+        sm.previous_state = sm.state.sInit        
         return sm.event.eTargetReached
 
 
@@ -831,14 +861,14 @@ if __name__ == '__main__':
     comm = CommunicationChannels()
     drive = DriveToTarget()
     move = RobotMovement()
-
+    rospy.init_node('dtive_to_target')
     '''rospy related content'''
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
-    rospy.init_node('dtive_to_target')
+    comm.InitAllActionServers()
+    
     
     # goal_point_head = PointHeadActionGoal()
     
-    sm.state_machine()
     rospy.spin()
