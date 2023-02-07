@@ -15,6 +15,7 @@ from sensor_msgs.msg import LaserScan                    #scan
 
 #action clients
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceFeedback, PickPlaceActionGoal, PickPlaceResult
 
 #publishers
 from geometry_msgs.msg import Twist #servoing_cmd_vel
@@ -68,6 +69,7 @@ class CommunicationChannels():
 
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
+        self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer"', PickPlaceAction)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
@@ -488,11 +490,9 @@ class StateMachine():
 
     class state(Enum):
         sInit = 0
-        sScanSurrounding = 1
+        sDriveToTable = 1
         sTaskCompleted = 2
-        sLookDown = 3
-        sRobotReached = 4
-
+        
     def state_machine(self): 
         global look
         while not rospy.is_shutdown():
@@ -506,8 +506,10 @@ class StateMachine():
             self.transit = True
         
             '''assign_function_to_state(funtion, state)'''
-            self.assign_function_to_state(pap.go_to_home, self.state.sInit)
+            self.assign_function_to_state(pap.init, self.state.sInit)
+            self.assign_function_to_state(pap.drive_to_table, self.state.sDriveToTable)
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
+
             #print current state and event
             print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -515,7 +517,11 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToTable)
+
+            #sDriveToTable
+            self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sTaskCompleted)
 
             sleep(1)
 
@@ -527,30 +533,12 @@ class PickAndPlace():
         global comm  
         global robot
     
-    def go_to_home(self):
-
-        if cb.move_base_result == 0:
-            angle = math.pi/2
-            x = 1.86715
-            y = -2.0
-            qw = math.cos(0.5*angle)
-            qz = math.sin(0.5*angle)
-            robot.move_base_client(x,y,qz,qw)
-            self.state_result = comm.move_base_action_client.get_state()
-            print(self.state_result)
-            return sm.event.eNone
-        elif cb.move_base_result  == 3:
-            cb.move_base_result = 0
-            return sm.event.eTargetReached
-
-        elif cb.move_base_result  == 2:
-            return sm.event.eMoving
-
-        else:
-            print('move base failed')
-            cb.move_base_result = 0
-            return sm.event.eNone
-
+    def init(self):
+        return sm.event.eTargetReached
+    
+    def drive_to_table(self):
+        comm.drive_to_table_action_client.send_goal(7)
+        return sm.event.eTargetReached
 
     def task_completed(self):
         return sm.event.eTargetReached
