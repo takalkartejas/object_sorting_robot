@@ -239,6 +239,7 @@ class RobotFunctions():
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        goal_point_head.goal.min_duration=rospy.Duration(2)
         comm.pub_point_head.publish(goal_point_head) 
         rospy.sleep(0.1)
         comm.pub_point_head.publish(goal_point_head)
@@ -389,8 +390,8 @@ class RobotFunctions():
         robot.calculate_robot_angle()
         print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
         #lower limit and upper limit
-        ll = 5
-        ul = 5
+        ll = 4
+        ul = 4
         # the following sert of lines handels the suddent transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
@@ -406,10 +407,10 @@ class RobotFunctions():
         
         # check angle before turning
         if target_angle > current_angle:
-            move.robot_turn_left(0.4)
+            move.robot_turn_left(0.3)
         else:
-            move.robot_turn_right(0.4)    
-        rospy.sleep(0.2)
+            move.robot_turn_right(0.3)    
+        rospy.sleep(2)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True
@@ -493,7 +494,7 @@ class LaserModel(object):
         if self.scan_data and pos_max:
             for i in range(pos_min, pos_max):
                 # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.7:
+                if self.scan_data[i] < 0.5:
                     obstacle = True
             return obstacle
  
@@ -696,7 +697,7 @@ class StateMachine():
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTurnToTarget)
+            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTaskCompleted)
             self.state_transition(self.state.sLook78, self.event.eError, self.state.sLook78)
 
             #sTurnToTarget
@@ -705,7 +706,7 @@ class StateMachine():
             self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
 
             #sMoveToTarget
-            self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
+            self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sLook78)
             self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToTableCenter)
             self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToTableCenter)
 
@@ -717,7 +718,7 @@ class StateMachine():
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
 
 
-            sleep(2)
+            sleep(0.2)
 
 
 
@@ -729,7 +730,7 @@ class DriveToTarget():
 
         self.look_x =1.0
         self.look_y =0.0
-        self.look_z =0.9
+        self.look_z =0.8
         
     
     def sInit(self):
@@ -742,7 +743,8 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(1.3)
+            x, y = robot.calculate_table_target_pos(0.7)
+            x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
 
@@ -765,7 +767,7 @@ class DriveToTarget():
 
     def turn_to_90(self):
 
-        self.target_angle = 90
+        self.target_angle = 87
         success = robot.turn_to_target(self.target_angle) 
         if success == True:
             if sm.previous_state == sm.state.sMoveToTarget:
