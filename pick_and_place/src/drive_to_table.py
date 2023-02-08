@@ -588,11 +588,12 @@ class CallBack():
         if 6 < msg.target_id < 9:
             sm.state_machine_run = True
             sm.state_machine()
-            comm.table_action_server.set_succeeded(True)
+            comm.table_result.final_state = 'success'
+            comm.table_action_server.set_succeeded(comm.table_result)
         else:
             print('id out of range')
             comm.table_feedback.current_state = 'id out of range'
-            comm.table_action_server.set_aborted(True)            
+            comm.table_action_server.set_aborted(comm.table_feedback)            
         
 
 '''................................. state machine ....................................'''
@@ -675,7 +676,7 @@ class StateMachine():
             self.assign_function_to_state(drive.turn_to_table_center, self.state.sTurnToTableCenter)
 
             #print current state and event
-            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            print('\n table: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
             #define state transitions here
             '''state_transition(self,PrevState, event, NextState):'''
@@ -733,7 +734,7 @@ class DriveToTarget():
     
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
-        robot.hard_code_marker_positions_simulation()
+        robot.hard_code_marker_positions()
         return sm.event.eTargetReached
     
     def go_to_home(self):

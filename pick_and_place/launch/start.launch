@@ -1,7 +1,7 @@
 
 <launch>
   <!-- My Package launch file -->
-  <!-- <node pkg="pick_and_place" type="pick_and_place.py" name="pick_and_place" output="screen"> </node> -->
+  <node pkg="pick_and_place" type="pick_and_place_master.py" name="pick_and_place" output="screen"> </node> 
   <node pkg="pick_and_place" type="drive_to_table.py" name="drive_to_table" output="screen"> </node>
-  <!-- <node pkg="pick_and_place" type="drive_to_bin.py" name="drive_to_bin" output="screen"> </node> -->
+  <node pkg="pick_and_place" type="drive_to_bin.py" name="drive_to_bin" output="screen"> </node>
 </launch>

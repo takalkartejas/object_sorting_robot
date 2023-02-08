@@ -69,7 +69,7 @@ class CommunicationChannels():
 
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
-        self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer"', PickPlaceAction)
+        self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer', PickPlaceAction)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
@@ -267,6 +267,22 @@ class RobotFunctions():
                         + str(qw))
                     else:
                         print('None')
+    def check_id_detection(self, target_id):
+        global marker, id
+        marker1 = marker  
+        self.id7_detected = False  
+        self.id8_detected = False
+        self.target_id_detected = False       
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+                id = marker1.markers[i].id 
+                if id == 7:
+                    self.id7_detected = True
+                elif id == 8:
+                    self.id8_detected = True
+                elif id == target_id:
+                    self.target_id_detected = True
+
    
 
 '''................................. this class handles all laser related functions ............................'''
@@ -492,7 +508,8 @@ class StateMachine():
         sInit = 0
         sDriveToTable = 1
         sTaskCompleted = 2
-        
+        sLook78 = 3
+        sDecideMarker = 4
     def state_machine(self): 
         global look
         while not rospy.is_shutdown():
@@ -509,19 +526,30 @@ class StateMachine():
             self.assign_function_to_state(pap.init, self.state.sInit)
             self.assign_function_to_state(pap.drive_to_table, self.state.sDriveToTable)
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
+            self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
 
             #print current state and event
-            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
             #define state transitions here
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToTable)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sLook78)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
-            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sLook78)
+
+            #sLook78
+            self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sDecideMarker )
+
+            #sDecideMarker
+            self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
+            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sTaskCompleted)           
 
             sleep(1)
 
@@ -532,13 +560,46 @@ class PickAndPlace():
         global vel
         global comm  
         global robot
+
+        self.look_x =1.0
+        self.look_y =0.0
+        self.look_z =0.8        
     
     def init(self):
         return sm.event.eTargetReached
     
     def drive_to_table(self):
-        comm.drive_to_table_action_client.send_goal(7)
+        goal =PickPlaceGoal()
+        goal.target_id = 7
+        comm.drive_to_table_action_client.send_goal_and_wait(goal)
         return sm.event.eTargetReached
+    
+    def look_7_8(self):
+        global auto_marker_pose_update
+        auto_marker_pose_update = True
+        robot.check_id_detection(9)
+        robot.look_towards(self.look_x, self.look_y, self.look_z) 
+        if robot.id7_detected == True and robot.id8_detected == True:
+            auto_marker_pose_update = False   
+            return sm.event.eTargetReached
+        
+        elif self.look_z < 0.2:
+            self.look_x = 1.0
+            self.look_y = 0.0
+            self.look_z = 0.8
+            return sm.event.eError
+
+        elif robot.id7_detected == False  and robot.id8_detected == False:
+            self.look_z -= 0.05
+            return sm.event.eMoving
+        
+        elif robot.id8_detected == True:
+            self.look_y -=0.05
+            return sm.event.eMoving
+
+        elif robot.id7_detected == True:
+            self.look_y +=0.05
+            return sm.event.eMoving
 
     def task_completed(self):
         return sm.event.eTargetReached

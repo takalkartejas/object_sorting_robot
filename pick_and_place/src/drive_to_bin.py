@@ -750,7 +750,7 @@ class DriveToTarget():
     
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
-        robot.hard_code_marker_positions_simulation()
+        robot.hard_code_marker_positions()
         return sm.event.eTargetReached
     
     def go_to_prepose(self):
