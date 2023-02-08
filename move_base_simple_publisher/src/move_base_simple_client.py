@@ -18,12 +18,12 @@ Goal = MoveBaseGoal()
 gazebo_x = -2.8
 gazebo_y = 4
 
-# x= -0.94
-# y= 0.223
+x = 1.86715
+y = -2.0
 
-x = gazebo_x +3
-y = gazebo_y -5
-angle = 270
+# x = gazebo_x +3
+# y = gazebo_y -5
+angle = 90
 
 angle = angle*math.pi/180 
 # w = 1

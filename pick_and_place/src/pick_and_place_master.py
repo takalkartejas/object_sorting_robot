@@ -15,6 +15,7 @@ from sensor_msgs.msg import LaserScan                    #scan
 
 #action clients
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceFeedback, PickPlaceActionGoal, PickPlaceResult
 
 #publishers
 from geometry_msgs.msg import Twist #servoing_cmd_vel
@@ -68,6 +69,7 @@ class CommunicationChannels():
 
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
+        self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer', PickPlaceAction)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
@@ -265,6 +267,22 @@ class RobotFunctions():
                         + str(qw))
                     else:
                         print('None')
+    def check_id_detection(self, target_id):
+        global marker, id
+        marker1 = marker  
+        self.id7_detected = False  
+        self.id8_detected = False
+        self.target_id_detected = False       
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+                id = marker1.markers[i].id 
+                if id == 7:
+                    self.id7_detected = True
+                elif id == 8:
+                    self.id8_detected = True
+                elif id == target_id:
+                    self.target_id_detected = True
+
    
 
 '''................................. this class handles all laser related functions ............................'''
@@ -488,11 +506,10 @@ class StateMachine():
 
     class state(Enum):
         sInit = 0
-        sScanSurrounding = 1
+        sDriveToTable = 1
         sTaskCompleted = 2
-        sLookDown = 3
-        sRobotReached = 4
-
+        sLook78 = 3
+        sDecideMarker = 4
     def state_machine(self): 
         global look
         while not rospy.is_shutdown():
@@ -506,16 +523,33 @@ class StateMachine():
             self.transit = True
         
             '''assign_function_to_state(funtion, state)'''
-            self.assign_function_to_state(pap.go_to_home, self.state.sInit)
+            self.assign_function_to_state(pap.init, self.state.sInit)
+            self.assign_function_to_state(pap.drive_to_table, self.state.sDriveToTable)
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
+            self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
+
             #print current state and event
-            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
             #define state transitions here
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sTaskCompleted)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sLook78)
+
+            #sDriveToTable
+            self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sLook78)
+
+            #sLook78
+            self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sDecideMarker )
+
+            #sDecideMarker
+            self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
+            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sTaskCompleted)           
 
             sleep(1)
 
@@ -526,31 +560,46 @@ class PickAndPlace():
         global vel
         global comm  
         global robot
+
+        self.look_x =1.0
+        self.look_y =0.0
+        self.look_z =0.8        
     
-    def go_to_home(self):
-
-        if cb.move_base_result == 0:
-            angle = math.pi/2
-            x = 1.86715
-            y = -2.3
-            qw = math.cos(0.5*angle)
-            qz = math.sin(0.5*angle)
-            robot.move_base_client(x,y,qz,qw)
-            self.state_result = comm.move_base_action_client.get_state()
-            print(self.state_result)
-            return sm.event.eNone
-        elif cb.move_base_result  == 3:
-            cb.move_base_result = 0
+    def init(self):
+        return sm.event.eTargetReached
+    
+    def drive_to_table(self):
+        goal =PickPlaceGoal()
+        goal.target_id = 7
+        comm.drive_to_table_action_client.send_goal_and_wait(goal)
+        return sm.event.eTargetReached
+    
+    def look_7_8(self):
+        global auto_marker_pose_update
+        auto_marker_pose_update = True
+        robot.check_id_detection(9)
+        robot.look_towards(self.look_x, self.look_y, self.look_z) 
+        if robot.id7_detected == True and robot.id8_detected == True:
+            auto_marker_pose_update = False   
             return sm.event.eTargetReached
+        
+        elif self.look_z < 0.2:
+            self.look_x = 1.0
+            self.look_y = 0.0
+            self.look_z = 0.8
+            return sm.event.eError
 
-        elif cb.move_base_result  == 2:
+        elif robot.id7_detected == False  and robot.id8_detected == False:
+            self.look_z -= 0.05
+            return sm.event.eMoving
+        
+        elif robot.id8_detected == True:
+            self.look_y -=0.05
             return sm.event.eMoving
 
-        else:
-            print('move base failed')
-            cb.move_base_result = 0
-            return sm.event.eNone
-
+        elif robot.id7_detected == True:
+            self.look_y +=0.05
+            return sm.event.eMoving
 
     def task_completed(self):
         return sm.event.eTargetReached

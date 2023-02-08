@@ -385,7 +385,7 @@ class SeeTable():
     def look_7_8(self):
         robot.update_all_markers()
         # robot.print_marker(2000)
-        robot.check_id_detection(10)
+        robot.check_id_detection(9)
         # print('\n id7= ' + str(robot.id7_detected))
         # print('\n id8= ' + str(robot.id8_detected))
         # print('\n target= ' + str(robot.target_id_detected))
@@ -403,6 +403,9 @@ class SeeTable():
             self.look_y +=0.05
 
         robot.look_towards(self.look_x, self.look_y, self.look_z)    
+
+
+        
         #     robot.look_towards(0, 0, 0.5)
         #     robot.update_all_markers()
             
