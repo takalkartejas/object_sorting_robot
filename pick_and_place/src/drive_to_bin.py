@@ -243,6 +243,7 @@ class RobotFunctions():
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        goal_point_head.goal.min_duration=rospy.Duration(2)
         comm.pub_point_head.publish(goal_point_head) 
         rospy.sleep(0.1)
         comm.pub_point_head.publish(goal_point_head)
@@ -302,13 +303,13 @@ class RobotFunctions():
         self.markers_pose[5].x = 3.269
         self.markers_pose[5].y = -1.04
         self.markers_pose[5].z = 0.4723
-        self.pringle_bin_angle = 30
+        self.pringle_bin_angle = 40*math.pi/180
 
         #cans drop location
-        self.markers_pose[6].x = 3.179
-        self.markers_pose[6].y = -0.3832
-        self.markers_pose[6].z = 0.775
-        self.can_bin_angle = 45
+        self.markers_pose[6].x = -0.168354132679
+        self.markers_pose[6].y = -2.77865477915
+        self.markers_pose[6].z = 0.322488924302
+        self.can_bin_angle = 225*math.pi/180
 
     def hard_code_marker_positions_simulation(self):
         '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
@@ -351,6 +352,7 @@ class RobotFunctions():
 
         if cb.target_bin ==5:
             self.bin_angle = self.pringle_bin_angle
+            
         else:
             self.bin_angle = self.can_bin_angle
 
@@ -508,7 +510,7 @@ class LaserModel(object):
         if self.scan_data and pos_max:
             for i in range(pos_min, pos_max):
                 # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.7:
+                if self.scan_data[i] < 0.4:
                     obstacle = True
             return obstacle
  
@@ -715,7 +717,7 @@ class StateMachine():
 
             #sLookToMarker
             self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
-            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTurnToMarker)
+            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
             self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
 
             #sTurnToTarget
@@ -757,8 +759,8 @@ class DriveToTarget():
 
         if cb.move_base_result == 0:
             #home position value
-            x, y = robot.calculate_bin_target_pose(1.3)
-            y + 0.4
+            # print(robot.bin_angle)
+            x, y = robot.calculate_bin_target_pose(0.8)
             qw = math.cos(0.5*robot.bin_angle)
             qz = math.sin(0.5*robot.bin_angle)
 
