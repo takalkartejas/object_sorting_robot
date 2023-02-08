@@ -48,4 +48,4 @@ services:
     network_mode: host
     restart: "unless-stopped"
     tty: true
-    command: roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/base_footprint marker_size:=4.0 max_new_marker_error:=0.08 max_track_error:=0.02
+    command: roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/map marker_size:=4.0 max_new_marker_error:=0.08 max_track_error:=0.02
