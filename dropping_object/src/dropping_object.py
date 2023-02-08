@@ -512,7 +512,8 @@ class DropObject():
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
         x = robot.markers_pose[cb.target_id].x 
         y = robot.markers_pose[cb.target_id].y
-        z = robot.markers_pose[cb.target_id].z + 0.2
+        z = robot.markers_pose[cb.target_id].z + 0.3
+        
 
         roll = 1.57
         pitch = 0
