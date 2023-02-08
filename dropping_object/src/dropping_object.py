@@ -92,7 +92,7 @@ class callback():
     def drop_action_callback(self, msg):
         global pross, comm
         self.target_id = msg.target_id
-        if self.target_id == 0:
+        if self.target_id == 6:
             sm.State = sm.state.sInit
             self.Event = sm.event.eNone
             do.stm == True
@@ -367,15 +367,17 @@ class RobotFunctions():
         client.wait_for_server()
         state_result = client.get_state()
 
-    def look_towards(self,x,z):
-        global goal_point_head, comm
+    def look_towards(self,x,y,z,time):
+        global comm
+        goal_point_head = PointHeadActionGoal()
         goal_point_head.goal.target.point.x = x
-        goal_point_head.goal.target.point.y = 0.0 
+        goal_point_head.goal.target.point.y = y 
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        goal_point_head.goal.min_duration=rospy.Duration(time)
         comm.pub_point_head.publish(goal_point_head) 
-        rospy.sleep(0.1)
+        rospy.sleep(0.2)
         comm.pub_point_head.publish(goal_point_head)
 
     def print_marker(self, id):
@@ -424,20 +426,21 @@ class DropObject():
         self.arm = self.robot.get_group('arm_torso')
         self.gripper = self.robot.get_group('gripper')
         self.scene = PlanningSceneInterface()
-        #self.scene.remove_world_object(pringles | can)
+        self.scene.remove_world_object()
         self.stm = True
 
 
     def init(self):
         global marker, robot, cb
 
-        self.look_z = 1.2
+        self.look_z = 0.8
         self.look_x = 1
+        self.look_y = 0
         
 
 
         
-        robot.look_towards(self.look_x, self.look_z)
+        robot.look_towards(self.look_x, self.look_y, self.look_z, 1)
         print('success')
         
         #play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
@@ -459,13 +462,14 @@ class DropObject():
         self.look_left = - 0.6
         self.look_right = 0.6
 
-        robot.look_towards(-1, 1.2)
+        robot.look_towards(1, -1, 0.9, 2)
         print('Hi')
-        sleep(1)
-        robot.look_towards(1, 1.2)
+        robot.look_towards(1, -1, 0.3, 2)
+
+        robot.look_towards(1, 1, 0.3, 2)
         print('Hi')
-        sleep(1)
-        robot.look_towards(2, 1.2)
+        robot.look_towards(1, 1, 0.9, 2)
+       
         print('Hi')
         self.success = True
 
@@ -498,7 +502,7 @@ class DropObject():
         else:
             self.look_z -= 0.05
 
-        robot.look_towards(1, self.look_z)
+        robot.look_towards(1, 0, self.look_z, 0.5)
 
         return sm.event.eNone  
 
@@ -510,7 +514,7 @@ class DropObject():
         #robot.marker_map_values()
             #
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
-        x = robot.markers_pose[cb.target_id].x 
+        x = robot.markers_pose[cb.target_id].x - 0.1
         y = robot.markers_pose[cb.target_id].y
         z = robot.markers_pose[cb.target_id].z + 0.2
 
@@ -584,7 +588,7 @@ class DropObject():
         play_axcli.send_goal(play_goal)
         play_axcli.wait_for_result()
 
-        robot.look_towards(1, 1.2)
+        robot.look_towards(1, 0, 1.2, 0.5)
         do.stm = False
 
         return sm.event.eNone

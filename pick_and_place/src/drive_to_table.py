@@ -231,7 +231,7 @@ class RobotFunctions():
         # comm.move_base_action_client.wait_for_result()
         self.state_result = comm.move_base_action_client.get_result()
 
-    def look_towards(self,x,y,z):
+    def look_towards(self,x,y,z,time):
         global comm
         goal_point_head = PointHeadActionGoal()
         goal_point_head.goal.target.point.x = x
@@ -239,9 +239,9 @@ class RobotFunctions():
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
-        goal_point_head.goal.min_duration=rospy.Duration(2)
+        goal_point_head.goal.min_duration=rospy.Duration(time)
         comm.pub_point_head.publish(goal_point_head) 
-        rospy.sleep(0.1)
+        rospy.sleep(0.2)
         comm.pub_point_head.publish(goal_point_head)
 
     def print_marker(self, id):
@@ -718,7 +718,7 @@ class StateMachine():
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
 
 
-            sleep(0.2)
+            sleep(1)
 
 
 
@@ -734,7 +734,7 @@ class DriveToTarget():
         
     
     def sInit(self):
-        robot.look_towards(self.look_x,self.look_y,self.look_z)
+        robot.look_towards(self.look_x,self.look_y,self.look_z, 1)
         robot.hard_code_marker_positions()
         return sm.event.eTargetReached
     
@@ -743,7 +743,7 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(0.7)
+            x, y = robot.calculate_table_target_pos(0.8)
             x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
@@ -781,27 +781,30 @@ class DriveToTarget():
     def look_7_8(self):
         robot.update_all_markers()
         robot.check_id_detection(9)
-        robot.look_towards(self.look_x, self.look_y, self.look_z) 
+        print(robot.id7_detected)
         if robot.id7_detected == True and robot.id8_detected == True:
             return sm.event.eTargetReached
         
-        elif self.look_z < 0.2:
-            self.look_x = 1.0
-            self.look_y = 0.0
-            self.look_z = 0.9
-            return sm.event.eError
+        else: 
+            robot.look_towards(self.look_x, self.look_y, self.look_z, 0.4) 
+            if self.look_z < 0.1:
+                self.look_x = 1.0
+                self.look_y = 0.0
+                self.look_z = 0.9
+                robot.look_towards(self.look_x, self.look_y, self.look_z, 1) 
+                return sm.event.eError
 
-        elif robot.id7_detected == False  and robot.id8_detected == False:
-            self.look_z -= 0.05
-            return sm.event.eMoving
-        
-        elif robot.id8_detected == True:
-            self.look_y -=0.05
-            return sm.event.eMoving
+            elif robot.id7_detected == False  and robot.id8_detected == False:
+                self.look_z -= 0.05
+                return sm.event.eMoving
+            
+            elif robot.id8_detected == True:
+                self.look_y -=0.05
+                return sm.event.eMoving
 
-        elif robot.id7_detected == True:
-            self.look_y +=0.05
-            return sm.event.eMoving
+            elif robot.id7_detected == True:
+                self.look_y +=0.05
+                return sm.event.eMoving
         
            
 

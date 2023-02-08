@@ -309,7 +309,7 @@ class RobotFunctions():
         self.markers_pose[6].x = -0.168354132679
         self.markers_pose[6].y = -2.77865477915
         self.markers_pose[6].z = 0.322488924302
-        self.can_bin_angle = 225*math.pi/180
+        self.can_bin_angle = 215*math.pi/180
 
     def hard_code_marker_positions_simulation(self):
         '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
@@ -753,6 +753,7 @@ class DriveToTarget():
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
         robot.hard_code_marker_positions()
+        x, y = robot.calculate_bin_target_pose(0.8)
         return sm.event.eTargetReached
     
     def go_to_prepose(self):
