@@ -752,7 +752,7 @@ class DriveToTarget():
     
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
-        robot.hard_code_marker_positions()
+        robot.hard_code_marker_positions_simulation()
         x, y = robot.calculate_bin_target_pose(0.8)
         return sm.event.eTargetReached
     
