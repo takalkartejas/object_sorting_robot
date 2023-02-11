@@ -609,6 +609,7 @@ class StateMachine():
             self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
             self.assign_function_to_state(pap.remap, self.state.sRemap)
             self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
+            self.assign_function_to_state(pap.decide_marker, self.state.sDecideMarker)
             #print current state and event
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -620,7 +621,8 @@ class StateMachine():
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
-            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sRemap)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sDecideMarker)
+            self.state_transition(self.state.sDriveToTable, self.event.eFailed, self.state.sRemap)
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
@@ -629,7 +631,7 @@ class StateMachine():
 
             #sDecideMarker
             self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
-            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            self.state_transition(self.state.sDecideMarker , self.event.eFailed, self.state.sRemap)
             self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sTaskCompleted) 
 
             #sRemap          
@@ -668,7 +670,10 @@ class PickAndPlace():
         comm.drive_to_table_action_client.send_goal(goal)
         comm.drive_to_table_action_client.wait_for_result()
         self.table_result = comm.drive_to_table_action_client.get_result()
-        return sm.event.eTargetReached
+        if self.table_result.final_state == 'failed':
+            return sm.event.eFailed
+        else:
+            return sm.event.eTargetReached
     
     def look_7_8(self):
         global auto_marker_pose_update
