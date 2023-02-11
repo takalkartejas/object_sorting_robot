@@ -761,7 +761,7 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             # print(robot.bin_angle)
-            x, y = robot.calculate_bin_target_pose(0.8)
+            x, y = robot.calculate_bin_target_pose(0.9)
             qw = math.cos(0.5*robot.bin_angle)
             qz = math.sin(0.5*robot.bin_angle)
 

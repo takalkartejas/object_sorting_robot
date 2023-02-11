@@ -736,10 +736,11 @@ class DriveToTarget():
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z, 1)
         robot.hard_code_marker_positions()
+        cb.move_base_result = 0
         return sm.event.eTargetReached
     
     def go_to_home(self):
-
+        
         if cb.move_base_result == 0:
             #home position value
             angle = math.pi/2

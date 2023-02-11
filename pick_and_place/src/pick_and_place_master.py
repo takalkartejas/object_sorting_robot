@@ -70,10 +70,13 @@ class CommunicationChannels():
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
         self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer', PickPlaceAction)
+        self.drive_to_bin_action_client = actionlib.SimpleActionClient('/driveToBinServer', PickPlaceAction)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
         self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=5)
+
+    
 
 
 '''................................. this class handles all robot related functions ............................'''
@@ -484,6 +487,8 @@ class StateMachine():
         '''state_machine'''
         self.TimeSliceCounter = 0
 
+        self.previous_state = self.state.sInit
+
 
 
 
@@ -492,10 +497,15 @@ class StateMachine():
             self.Event = function()
             self.assign =False
 
+
+
     def state_transition(self,PrevState, event, NextState):
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
+            #it is important to know previous state when a state can be called by different states
+            if PrevState != NextState:
+                self.previous_state = PrevState   
 
     class event(Enum):
         eNone = 0
@@ -503,6 +513,8 @@ class StateMachine():
         eTurn360 = 2
         eMoving = 3
         eLookDown = 4
+        eDriveToTable = 5
+        eDriveToBin = 6
 
     class state(Enum):
         sInit = 0
@@ -510,6 +522,9 @@ class StateMachine():
         sTaskCompleted = 2
         sLook78 = 3
         sDecideMarker = 4
+        sDriveToBin = 5
+        sRemap = 6
+
     def state_machine(self): 
         global look
         while not rospy.is_shutdown():
@@ -527,6 +542,7 @@ class StateMachine():
             self.assign_function_to_state(pap.drive_to_table, self.state.sDriveToTable)
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
+            self.assign_function_to_state(pap.remap, self.state.sRemap)
 
             #print current state and event
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -535,11 +551,11 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sLook78)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sRemap)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
-            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sLook78)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sRemap)
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
@@ -549,8 +565,16 @@ class StateMachine():
             #sDecideMarker
             self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sTaskCompleted)           
+            self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sTaskCompleted) 
 
+            #sRemap          
+            self.state_transition(self.state.sRemap, self.event.eNone, self.state.sRemap)
+            self.state_transition(self.state.sRemap, self.event.eDriveToTable, self.state.sDriveToTable)
+            self.state_transition(self.state.sRemap, self.event.eDriveToBin, self.state.sDriveToBin)
+
+            #sDriveToBin
+            self.state_transition(self.state.sDriveToBin, self.event.eNone, self.state.sDriveToBin)
+            self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sRemap)
             sleep(1)
 
 
@@ -563,7 +587,10 @@ class PickAndPlace():
 
         self.look_x =1.0
         self.look_y =0.0
-        self.look_z =0.8        
+        self.look_z =0.8 
+
+        self.goal = PickPlaceGoal()
+        self.goal = 5       
     
     def init(self):
         return sm.event.eTargetReached
@@ -600,6 +627,66 @@ class PickAndPlace():
         elif robot.id7_detected == True:
             self.look_y +=0.05
             return sm.event.eMoving
+
+        
+    def drive_to_bin(self):
+        print('here')
+        comm.drive_to_bin_action_client.send_goal_and_wait(self.goal)
+        return sm.event.eTargetReached
+    
+    def remap(self):
+        robot.update_robot_map_values()
+        
+        x = 1.7
+        y = -1.7
+        angle = 180
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
+        
+        #move to home position
+        robot.move_base_client(x,y,qz,qw)       
+        
+        sleep(10)
+
+        angle = 90
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
+
+        #move to home position
+        robot.move_base_client(x,y,qz,qw)  
+
+        sleep(5)
+
+        angle = 0
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
+
+        #move to home position
+        robot.move_base_client(x,y,qz,qw)  
+
+        sleep(5)
+
+        angle = 270
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
+
+        #move to home position
+        robot.move_base_client(x,y,qz,qw) 
+
+        if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit:
+            return sm.event.eDriveToTable
+
+        elif sm.previous_state == sm.state.sDriveToTable:
+            if self.goal == 5:
+                self.goal = 6
+            else:
+                self.goal = 5
+            return sm.event.eDriveToBin 
+
+
+        
+
+        
 
     def task_completed(self):
         return sm.event.eTargetReached

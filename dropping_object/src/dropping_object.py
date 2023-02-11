@@ -678,17 +678,23 @@ class StateMachine():
                 #sinit
                 self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
                 self.state_transition(self.state.sInit, self.event.eMap, self.state.sOctoMap)
+
+                #sOctoMap,
                 self.state_transition(self.state.sOctoMap, self.event.eTargetReached, self.state.sLookTarget)
-                self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
+                self.state_transition(self.state.sOctoMap, self.event.eNone, self.state.sOctoMap)
+
+                #smove_to
                 self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
+                self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
+
+                #sOpen_Gripper,
                 self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
+                self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
                 
                 #sPrintMarker
-                self.state_transition(self.state.sOctoMap, self.event.eNone, self.state.sOctoMap)
+                self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
                 self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
-                self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
-                self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
-                    
+                
                 sleep(1)
 
 
