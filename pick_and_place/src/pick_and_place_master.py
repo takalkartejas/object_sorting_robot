@@ -70,7 +70,8 @@ class CommunicationChannels():
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
         self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer', PickPlaceAction)
-        self.drive_to_bin_action_client = actionlib.SimpleActionClient('/driveToBinServer', PickPlaceAction,)
+        self.drive_to_bin_action_client = actionlib.SimpleActionClient('/driveToBinServer', PickPlaceAction)
+        self.grasp_action_client = actionlib.SimpleActionClient('/grasp_server', PickPlaceAction)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
@@ -589,6 +590,7 @@ class StateMachine():
         sDecideMarker = 4
         sDriveToBin = 5
         sRemap = 6
+        sGrasp = 7
 
     def state_machine(self): 
         global look
@@ -610,6 +612,7 @@ class StateMachine():
             self.assign_function_to_state(pap.remap, self.state.sRemap)
             self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
             self.assign_function_to_state(pap.decide_marker, self.state.sDecideMarker)
+            
             #print current state and event
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -632,7 +635,11 @@ class StateMachine():
             #sDecideMarker
             self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
             self.state_transition(self.state.sDecideMarker , self.event.eFailed, self.state.sRemap)
-            self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sTaskCompleted) 
+            self.state_transition(self.state.sDecideMarker , self.event.eTargetReached, self.state.sGrasp) 
+
+
+            #sGrasp
+            self.state_transition(self.state.sGrasp , self.event.eTargetReached, self.state.sDriveToBin) 
 
             #sRemap          
             self.state_transition(self.state.sRemap, self.event.eNone, self.state.sRemap)
@@ -656,8 +663,8 @@ class PickAndPlace():
         self.look_y =0.0
         self.look_z =0.8 
 
-        self.goal = PickPlaceGoal()
-        self.goal.target_id = 6     
+        self.bin_goal = PickPlaceGoal()
+        self.bin_goal.target_id = 5     
     
     def init(self):
         robot.hard_code_marker_positions_simulation()
@@ -705,7 +712,7 @@ class PickAndPlace():
         
     def drive_to_bin(self):
         print('here')
-        comm.drive_to_bin_action_client.send_goal_and_wait(self.goal)
+        comm.drive_to_bin_action_client.send_goal_and_wait(self.bin_goal)
         return sm.event.eTargetReached
     
     def remap(self):
@@ -756,16 +763,12 @@ class PickAndPlace():
             if self.table_result.final_state == 'failed':
                 print('going back to table')
             else:
-                if self.goal == 5:
-                    self.goal = 6
-                else:
-                    self.goal = 5
                 return sm.event.eDriveToBin 
 
 
     def decide_marker(self):
         current_id = 1
-        max_diag = 0
+        min_diag = 100
         self.selected_id = 0
         while current_id <= 4:
             robot.update_all_markers()
@@ -775,9 +778,10 @@ class PickAndPlace():
                 x = marker_base.x
                 y = marker_base.y
                 diag = math.sqrt(x**2 + y**2)
-                if diag > max_diag:
-                    max_diag =  diag
+                if diag < min_diag:
+                    min_diag =  diag
                     self.selected_id = current_id
+                    self.bin_goal = 5
         current_id = 9
         while current_id <= 12:
             robot.update_all_markers()
@@ -787,13 +791,22 @@ class PickAndPlace():
                 x = marker_base.x
                 y = marker_base.y
                 diag = math.sqrt(x**2 + y**2)
-                if diag > max_diag:
-                    max_diag =  diag
+                if diag < min_diag:
+                    min_diag =  diag
                     self.selected_id = current_id
+                    self.bin_goal = 6
+
+        print('\n selected ' + str(self.selected_id))
         if self.selected_id == 0:
             return sm.event.eFailed
         else:
             return sm.event.eTargetReached
+
+    def grasp(self):
+        goal = PickPlaceGoal()
+        goal.target_id = self.selected_id
+        comm.grasp_action_client.send_goal_and_wait(goal)
+        return sm.event.eTargetReached
 
     def task_completed(self):
         return sm.event.eTargetReached
