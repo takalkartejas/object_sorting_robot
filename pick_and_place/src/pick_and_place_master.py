@@ -286,7 +286,70 @@ class RobotFunctions():
                 elif id == target_id:
                     self.target_id_detected = True
 
-   
+    def hard_code_marker_positions(self):
+
+        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        #right marker of pick table
+        self.markers_pose[7].x = 2.1922
+        self.markers_pose[7].y = -0.7927
+        self.markers_pose[7].z = 0.6708
+
+        #left marker of pick table
+        self.markers_pose[8].x = 1.542
+        self.markers_pose[8].y = -0.8337
+        self.markers_pose[8].z = 0.691
+
+        self.table_angle = 90
+
+        #pringles drop location
+        self.markers_pose[5].x = 3.269
+        self.markers_pose[5].y = -1.04
+        self.markers_pose[5].z = 0.4723
+        self.pringle_bin_angle = 40*math.pi/180
+
+        #cans drop location
+        self.markers_pose[6].x = -0.168354132679
+        self.markers_pose[6].y = -2.77865477915
+        self.markers_pose[6].z = 0.322488924302
+        self.can_bin_angle = 215*math.pi/180
+
+    def hard_code_marker_positions_simulation(self):
+        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        #right marker of pick table
+        self.markers_pose[7].x = 0.1923
+        self.markers_pose[7].y = 1.207
+        self.markers_pose[7].z = 0.6708
+
+        #left marker of pick table
+        self.markers_pose[8].x = -0.458
+        self.markers_pose[8].y = 1.166
+        self.markers_pose[8].z = 0.691
+
+        self.table_angle = 90*math.pi/180
+
+        #pringles drop location
+        self.markers_pose[5].x = 1.26
+        self.markers_pose[5].y = 1.0
+        self.markers_pose[5].z = 0.4723
+        self.pringle_bin_angle = 30*math.pi/180
+
+        #cans drop location
+        self.markers_pose[6].x = -2.168
+        self.markers_pose[6].y = -1.78
+        self.markers_pose[6].z = 0.775
+        self.can_bin_angle = 225*math.pi/180
+
+    def calculate_table_target_pos(self, dist):
+        
+        self.update_all_markers()
+        # x at the center of the table
+        table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
+
+        # y 0.7 meter ahead of the table 
+        table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - dist
+        print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
+        return table_target_x, table_target_y    
+
 
 '''................................. this class handles all laser related functions ............................'''
 class LaserModel(object):
@@ -593,6 +656,7 @@ class PickAndPlace():
         self.goal = 5       
     
     def init(self):
+        robot.hard_code_marker_positions_simulation()
         return sm.event.eTargetReached
     
     def drive_to_table(self):
@@ -637,9 +701,9 @@ class PickAndPlace():
     def remap(self):
         robot.update_robot_map_values()
         
-        x = 1.7
-        y = -1.7
-        angle = 180
+        
+        x,y = robot.calculate_table_target_pos(1.3)l
+        angle = 0
         qw = math.cos(0.5*angle)
         qz = math.sin(0.5*angle)
         
@@ -657,7 +721,7 @@ class PickAndPlace():
 
         sleep(5)
 
-        angle = 0
+        angle = 180
         qw = math.cos(0.5*angle)
         qz = math.sin(0.5*angle)
 
