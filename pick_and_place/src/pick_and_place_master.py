@@ -616,11 +616,11 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToBin)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToTable)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
-            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sDriveToBin)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sRemap)
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
@@ -665,7 +665,9 @@ class PickAndPlace():
     def drive_to_table(self):
         goal =PickPlaceGoal()
         goal.target_id = 7
-        comm.drive_to_table_action_client.send_goal_and_wait(goal, result_cb = cb.table_callback)
+        comm.drive_to_table_action_client.send_goal(goal)
+        comm.drive_to_table_action_client.wait_for_result()
+        self.table_result = comm.drive_to_table_action_client.get_result()
         return sm.event.eTargetReached
     
     def look_7_8(self):
@@ -698,7 +700,7 @@ class PickAndPlace():
         
     def drive_to_bin(self):
         print('here')
-        comm.drive_to_bin_action_client.send_goal_and_wait(self.goal, result_cb = cb.bin_callback)
+        comm.drive_to_bin_action_client.send_goal_and_wait(self.goal)
         return sm.event.eTargetReached
     
     def remap(self):
@@ -746,7 +748,7 @@ class PickAndPlace():
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:
-            if cb.table_result == 'failed':
+            if self.table_result.final_state == 'failed':
                 print('going back to table')
             else:
                 if self.goal == 5:
@@ -756,9 +758,37 @@ class PickAndPlace():
                 return sm.event.eDriveToBin 
 
 
-        
-
-        
+    def decide_marker(self):
+        current_id = 1
+        max_diag = 0
+        self.selected_id = 0
+        while current_id <= 4:
+            robot.update_all_markers()
+            robot.check_id_detection(current_id)
+            if robot.target_id_detected:
+                marker_base  = robot.update_marker_base_value(robot.markers_pose[current_id])
+                x = marker_base.x
+                y = marker_base.y
+                diag = math.sqrt(x**2 + y**2)
+                if diag > max_diag:
+                    max_diag =  diag
+                    self.selected_id = current_id
+        current_id = 9
+        while current_id <= 12:
+            robot.update_all_markers()
+            robot.check_id_detection(current_id)
+            if robot.target_id_detected:
+                marker_base  = robot.update_marker_base_value(robot.markers_pose[current_id])
+                x = marker_base.x
+                y = marker_base.y
+                diag = math.sqrt(x**2 + y**2)
+                if diag > max_diag:
+                    max_diag =  diag
+                    self.selected_id = current_id
+        if self.selected_id == 0:
+            return sm.event.eFailed
+        else:
+            return sm.event.eTargetReached
 
     def task_completed(self):
         return sm.event.eTargetReached

@@ -736,8 +736,8 @@ class StateMachine():
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTaskCompleted)
-            self.state_transition(self.state.sLook78, self.event.eError, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eError, self.state.sLookError)
 
             #sTurnToTarget
 
@@ -787,7 +787,7 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(0.8)
+            x, y = robot.calculate_table_target_pos(0.5)
             x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
@@ -838,7 +838,7 @@ class DriveToTarget():
                 robot.look_towards(self.look_x, self.look_y, self.look_z, 1) 
                 self.look_concern += 1
 
-                if self.look_concern > 2:
+                if self.look_concern > 1:
                     return sm.event.eError
                 else: 
                     return sm.event.eMoving
