@@ -70,13 +70,193 @@ class CommunicationChannels():
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
         self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer', PickPlaceAction)
-        self.drive_to_bin_action_client = actionlib.SimpleActionClient('/driveToBinServer', PickPlaceAction)
+        self.drive_to_bin_action_client = actionlib.SimpleActionClient('/driveToBinServer', PickPlaceAction,)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
         self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=5)
 
+'''................................. this class handles all laser related functions ............................'''
+class LaserModel(object):
+
+    def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
+
+        # here the basic settings of your laser are defined
+        self.angle_min = angle_min
+        self.angle_max = angle_max
+        self.range_min = range_min
+        self.range_max = range_max
+        self.angle_inc = 0
+
+        # some more member variables that we use during execution
+        self.scan_data = scan_data
+    '''
+    Setter and getter methods for some member variables
+    '''
+
+    def set_angle_inc(self, angle_inc):
+        self.angle_inc = angle_inc
+
+    def get_angle_inc(self):
+        return self.angle_inc
+
+    def get_scan_length(self):
+        return len(self.scan_data)
+
+    '''
+    TODO: calculate the angle increment
+    '''
+
+    def calc_angle_inc(self):
+        angle_inc = (self.angle_max-self.angle_min)/ self.get_scan_length()
+        return angle_inc
+
+    '''
+    TODO: port your code from previous exercise
+    '''
+    def calc_closest_point(self):
+        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
+        minVal = mask_scan_data.min()
+        return(minVal)
+
+    def calc_index_of_closest_point(self):
+        index1 = 0
+        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
+        minVal = mask_scan_data.min()
+        for i in range (0, self.get_scan_length()-1):
+            if self.scan_data[i] == minVal:
+                index1 = i
+
+
+        return(index1)
+    def get_index_of_angle(self, angle):
+        pos = 0
+        actual_angle = 0
+        if self.angle_inc:
+            while actual_angle + self.angle_min < angle:
+                pos = pos + 1
+                actual_angle = pos * self.angle_inc
+            return pos
+        
+    def check_obstacle(self):
+        # get positions of -30 anf 30
+        min_angle = -30*math.pi/180
+        max_angle = 30*math.pi/180
+        obstacle = False
+        pos_max = 0
+        pos_min = 0
+        pos_min = self.get_index_of_angle(min_angle)
+        pos_max = self.get_index_of_angle(max_angle)
+        # print('\n pos min= ' + str(pos_min) + ' pos max=' + str(pos_max))
+
+        if self.scan_data and pos_max:
+            for i in range(pos_min, pos_max):
+                # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
+                if self.scan_data[i] < 0.7:
+                    obstacle = True
+            return obstacle
+ 
+    # def check_obstacle(self):
+    #     #-45 position
+        
+
+''' ....................................this class handles all robot movement related functions.......................'''
+        
+class RobotMovement(object):
+    def __init__(self):
+        global vel
+        global comm
+
+    def check_obstacle(self):
+        global scan
+        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
+        laser.set_angle_inc(scan.angle_increment)
+        self.obstacle = laser.check_obstacle()
+
+    def robot_forward(self):
+        self.check_obstacle()
+        if self.obstacle == False:
+            vel.linear.x = 0.2
+            vel.angular.z =0
+            print('moving forward')
+            comm.pub.publish(vel)
+        else:
+            self.robot_stop()
+            print('obstacle')
+        return self.obstacle
+
+    def robot_stop(self):
+        vel.linear.x = 0
+        vel.angular.z =0
+        print('stopping')
+        comm.pub.publish(vel)
+
+    def robot_turn_left(self, z):
+        vel.angular.z = z
+        vel.linear.x = 0
+        # print('turning left')
+        comm.pub.publish(vel)
+
+    def robot_turn_left_fast(self):
+        vel.angular.z = 0.8
+        vel.linear.x = 0
+        print('turning left fast')
+        comm.pub.publish(vel)
+
+    def robot_turn_right(self):
+        vel.angular.z = -0.2
+        vel.linear.x =0
+        print('turning right')
+        comm.pub.publish(vel)
     
+    def robot_turn_right_fast(self):
+        vel.angular.z = -0.6
+        vel.linear.x =0
+        print('turning right fast')
+        comm.pub.publish(vel)       
+
+
+
+'''................................. callback related functions....................................'''
+
+class CallBack():
+    def __init__(self):
+        global marker
+        self.move_base_result = 0
+    def marker_angle_callback(self, angle1):
+        global angle
+        angle = angle1.data
+        
+        
+    def actioncallback(self, values):
+        global ResetTSC
+        robot_moving_counter = 0
+        ResetTSC = True
+
+    #callback function for amcl_pose topic
+    def amcl_pose_callback(self, Pose):
+        global robot_pose
+        robot_pose = Pose
+        
+    #callback function for ar_pose_marker topic
+    def ar_pose_marker_callback(self, msg):
+        global marker, look, auto_marker_pose_update
+        marker = msg
+        if auto_marker_pose_update == True:
+            robot.update_all_markers()
+        
+    def scan_callback(self, msg):
+        global scan
+        scan = msg
+
+    def move_base_cb(self, msg):
+        self.move_base_result = msg.status.status
+
+    def table_callback(self,msg):
+        self.table_result = msg
+
+    def bin_callback(self,msg):
+        self.bin_result = msg
 
 
 '''................................. this class handles all robot related functions ............................'''
@@ -351,185 +531,6 @@ class RobotFunctions():
         return table_target_x, table_target_y    
 
 
-'''................................. this class handles all laser related functions ............................'''
-class LaserModel(object):
-
-    def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
-
-        # here the basic settings of your laser are defined
-        self.angle_min = angle_min
-        self.angle_max = angle_max
-        self.range_min = range_min
-        self.range_max = range_max
-        self.angle_inc = 0
-
-        # some more member variables that we use during execution
-        self.scan_data = scan_data
-    '''
-    Setter and getter methods for some member variables
-    '''
-
-    def set_angle_inc(self, angle_inc):
-        self.angle_inc = angle_inc
-
-    def get_angle_inc(self):
-        return self.angle_inc
-
-    def get_scan_length(self):
-        return len(self.scan_data)
-
-    '''
-    TODO: calculate the angle increment
-    '''
-
-    def calc_angle_inc(self):
-        angle_inc = (self.angle_max-self.angle_min)/ self.get_scan_length()
-        return angle_inc
-
-    '''
-    TODO: port your code from previous exercise
-    '''
-    def calc_closest_point(self):
-        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
-        minVal = mask_scan_data.min()
-        return(minVal)
-
-    def calc_index_of_closest_point(self):
-        index1 = 0
-        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
-        minVal = mask_scan_data.min()
-        for i in range (0, self.get_scan_length()-1):
-            if self.scan_data[i] == minVal:
-                index1 = i
-
-
-        return(index1)
-    def get_index_of_angle(self, angle):
-        pos = 0
-        actual_angle = 0
-        if self.angle_inc:
-            while actual_angle + self.angle_min < angle:
-                pos = pos + 1
-                actual_angle = pos * self.angle_inc
-            return pos
-        
-    def check_obstacle(self):
-        # get positions of -30 anf 30
-        min_angle = -30*math.pi/180
-        max_angle = 30*math.pi/180
-        obstacle = False
-        pos_max = 0
-        pos_min = 0
-        pos_min = self.get_index_of_angle(min_angle)
-        pos_max = self.get_index_of_angle(max_angle)
-        # print('\n pos min= ' + str(pos_min) + ' pos max=' + str(pos_max))
-
-        if self.scan_data and pos_max:
-            for i in range(pos_min, pos_max):
-                # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.7:
-                    obstacle = True
-            return obstacle
- 
-    # def check_obstacle(self):
-    #     #-45 position
-        
-
-
-''' ....................................this class handles all robot movement related functions.......................'''
-        
-class RobotMovement(object):
-    def __init__(self):
-        global vel
-        global comm
-
-    def check_obstacle(self):
-        global scan
-        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
-        laser.set_angle_inc(scan.angle_increment)
-        self.obstacle = laser.check_obstacle()
-
-    def robot_forward(self):
-        self.check_obstacle()
-        if self.obstacle == False:
-            vel.linear.x = 0.2
-            vel.angular.z =0
-            print('moving forward')
-            comm.pub.publish(vel)
-        else:
-            self.robot_stop()
-            print('obstacle')
-        return self.obstacle
-
-    def robot_stop(self):
-        vel.linear.x = 0
-        vel.angular.z =0
-        print('stopping')
-        comm.pub.publish(vel)
-
-    def robot_turn_left(self, z):
-        vel.angular.z = z
-        vel.linear.x = 0
-        # print('turning left')
-        comm.pub.publish(vel)
-
-    def robot_turn_left_fast(self):
-        vel.angular.z = 0.8
-        vel.linear.x = 0
-        print('turning left fast')
-        comm.pub.publish(vel)
-
-    def robot_turn_right(self):
-        vel.angular.z = -0.2
-        vel.linear.x =0
-        print('turning right')
-        comm.pub.publish(vel)
-    
-    def robot_turn_right_fast(self):
-        vel.angular.z = -0.6
-        vel.linear.x =0
-        print('turning right fast')
-        comm.pub.publish(vel)       
-
-
-
-
-'''................................. callback related functions....................................'''
-
-class CallBack():
-    def __init__(self):
-        global marker
-        self.move_base_result = 0
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
-        
-    def actioncallback(self, values):
-        global ResetTSC
-        robot_moving_counter = 0
-        ResetTSC = True
-
-    #callback function for amcl_pose topic
-    def amcl_pose_callback(self, Pose):
-        global robot_pose
-        robot_pose = Pose
-        
-    #callback function for ar_pose_marker topic
-    def ar_pose_marker_callback(self, msg):
-        global marker, look, auto_marker_pose_update
-        marker = msg
-        if auto_marker_pose_update == True:
-            robot.update_all_markers()
-        
-    def scan_callback(self, msg):
-        global scan
-        scan = msg
-
-    def move_base_cb(self, msg):
-        self.move_base_result = msg.status.status
-
-
 '''................................. state machine ....................................'''
 
 
@@ -578,6 +579,7 @@ class StateMachine():
         eLookDown = 4
         eDriveToTable = 5
         eDriveToBin = 6
+        eFailed = 7
 
     class state(Enum):
         sInit = 0
@@ -606,7 +608,7 @@ class StateMachine():
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
             self.assign_function_to_state(pap.remap, self.state.sRemap)
-
+            self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
             #print current state and event
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -614,11 +616,11 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sRemap)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToBin)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
-            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sRemap)
+            self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sDriveToBin)
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
@@ -637,7 +639,7 @@ class StateMachine():
 
             #sDriveToBin
             self.state_transition(self.state.sDriveToBin, self.event.eNone, self.state.sDriveToBin)
-            self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sRemap)
+            self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDriveToTable)
             sleep(1)
 
 
@@ -653,16 +655,17 @@ class PickAndPlace():
         self.look_z =0.8 
 
         self.goal = PickPlaceGoal()
-        self.goal = 5       
+        self.goal.target_id = 6     
     
     def init(self):
         robot.hard_code_marker_positions_simulation()
+        cb.move_base_result = 0
         return sm.event.eTargetReached
-    
+        
     def drive_to_table(self):
         goal =PickPlaceGoal()
         goal.target_id = 7
-        comm.drive_to_table_action_client.send_goal_and_wait(goal)
+        comm.drive_to_table_action_client.send_goal_and_wait(goal, result_cb = cb.table_callback)
         return sm.event.eTargetReached
     
     def look_7_8(self):
@@ -695,14 +698,13 @@ class PickAndPlace():
         
     def drive_to_bin(self):
         print('here')
-        comm.drive_to_bin_action_client.send_goal_and_wait(self.goal)
+        comm.drive_to_bin_action_client.send_goal_and_wait(self.goal, result_cb = cb.bin_callback)
         return sm.event.eTargetReached
     
     def remap(self):
         robot.update_robot_map_values()
-        
-        
-        x,y = robot.calculate_table_target_pos(1.3)l
+            
+        x,y = robot.calculate_table_target_pos(1.3)
         angle = 0
         qw = math.cos(0.5*angle)
         qz = math.sin(0.5*angle)
@@ -710,16 +712,18 @@ class PickAndPlace():
         #move to home position
         robot.move_base_client(x,y,qz,qw)       
         
-        sleep(10)
-
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
         angle = 90
         qw = math.cos(0.5*angle)
         qz = math.sin(0.5*angle)
 
         #move to home position
         robot.move_base_client(x,y,qz,qw)  
-
-        sleep(5)
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
 
         angle = 180
         qw = math.cos(0.5*angle)
@@ -727,9 +731,10 @@ class PickAndPlace():
 
         #move to home position
         robot.move_base_client(x,y,qz,qw)  
-
-        sleep(5)
-
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
+    
         angle = 270
         qw = math.cos(0.5*angle)
         qz = math.sin(0.5*angle)
@@ -741,11 +746,14 @@ class PickAndPlace():
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:
-            if self.goal == 5:
-                self.goal = 6
+            if cb.table_result == 'failed':
+                print('going back to table')
             else:
-                self.goal = 5
-            return sm.event.eDriveToBin 
+                if self.goal == 5:
+                    self.goal = 6
+                else:
+                    self.goal = 5
+                return sm.event.eDriveToBin 
 
 
         

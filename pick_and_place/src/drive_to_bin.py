@@ -195,12 +195,43 @@ class RobotFunctions():
         self.robot_map.qz = robot_pose.pose.pose.orientation.z
         self.robot_map.qw = robot_pose.pose.pose.orientation.w
 
+    def update_robot_map_values_slow(self):
+        self.robot_robot.pose.position.x = 0
+        self.robot_robot.pose.position.y = 0
+        self.robot_robot.pose.position.z = 0
+        self.robot_robot.pose.orientation.x = 0
+        self.robot_robot.pose.orientation.y = 0
+        self.robot_robot.pose.orientation.z = 0 
+        self.robot_robot.pose.orientation.w = 1           
+
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+        intermidiate_robot.header.frame_id = 'map' 
+
+        self.robot_map.x = intermidiate_robot.pose.position.x
+        self.robot_map.y = intermidiate_robot.pose.position.y
+        self.robot_map.z =intermidiate_robot.pose.position.z
+        self.robot_map.qz = intermidiate_robot.pose.orientation.z
+        self.robot_map.qw = intermidiate_robot.pose.orientation.w
 
     ''' _____________ non update related functions _________________'''
 
 
     def calculate_robot_angle(self):
-        self.update_robot_map_values()
+        self.update_robot_map_values_slow()
         #euler angle formula for ez
         self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
         self.robot_map_angle = math.degrees(self.robot_map_angle)
@@ -406,8 +437,8 @@ class RobotFunctions():
         robot.calculate_robot_angle()
         print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
         #lower limit and upper limit
-        ll = 5
-        ul = 5
+        ll = 3
+        ul = 3
         # the following sert of lines handels the suddent transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
@@ -420,18 +451,26 @@ class RobotFunctions():
         else:
             current_angle = robot.robot_map_angle
 
-        
+        #implement pid type control
+        error = abs(robot.robot_map_angle - current_angle)
+        m = 0.3
+        c = 0.1
+        turning_speed = m* error +c
+        if turning_speed > 1:
+            turning_speed = 1
+
         # check angle before turning
         if target_angle > current_angle:
-            move.robot_turn_left(0.4)
+            move.robot_turn_left(turning_speed)
         else:
-            move.robot_turn_right(0.4)    
-        rospy.sleep(0.2)
+            move.robot_turn_right(turning_speed)    
+        rospy.sleep(1)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True
         else:
             return False
+
 
 
 '''................................. this class handles all laser related functions ............................'''
@@ -607,11 +646,13 @@ class CallBack():
             self.target_bin = msg.target_id
             sm.state_machine_run = True
             sm.state_machine()
-            comm.bin_action_server.set_succeeded(True)
+            comm.bin_result.final_state = 'success'
+            comm.bin_action_server.set_succeeded(comm.bin_result)
         else:
             print('id out of range')
             comm.bin_feedback.current_state = 'id out of range'
-            comm.bin_action_server.set_aborted(True)            
+            comm.table_feedback.current_state = 'id out of range'
+            comm.bin_action_server.set_aborted(comm.table_feedback)            
         
 
 
@@ -697,7 +738,7 @@ class StateMachine():
             self.assign_function_to_state(drive.turn_to_marker, self.state.sTurnToMarker)
 
             #print current state and event
-            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            print('\n bin: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
             #define state transitions here
             '''state_transition(self,PrevState, event, NextState):'''
@@ -754,6 +795,7 @@ class DriveToTarget():
         robot.look_towards(self.look_x,self.look_y,self.look_z)
         robot.hard_code_marker_positions_simulation()
         x, y = robot.calculate_bin_target_pose(0.8)
+        cb.move_base_result = 0
         return sm.event.eTargetReached
     
     def go_to_prepose(self):

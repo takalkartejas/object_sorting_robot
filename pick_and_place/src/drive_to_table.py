@@ -86,6 +86,100 @@ class CommunicationChannels():
         self.table_result = PickPlaceResult()
         print('started driveToTableServer')
 
+''' ....................................this class handles all robot movement related functions.......................'''
+        
+class RobotMovement(object):
+    def __init__(self):
+        global vel
+        global comm
+
+    def check_obstacle(self):
+        global scan
+        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
+        laser.set_angle_inc(scan.angle_increment)
+        self.obstacle = laser.check_obstacle()
+
+    def robot_forward(self, x):
+        self.check_obstacle()
+        if self.obstacle == False:
+            vel.linear.x = x
+            vel.angular.z =0
+            print('moving forward')
+            comm.pub.publish(vel)
+        else:
+            self.robot_stop()
+            print('obstacle')
+        return self.obstacle
+
+    def robot_stop(self):
+        vel.linear.x = 0
+        vel.angular.z =0
+        print('stopping')
+        comm.pub.publish(vel)
+
+    def robot_turn_left(self, z):
+        vel.angular.z = z
+        vel.linear.x = 0
+        # print('turning left')
+        comm.pub.publish(vel)
+
+    def robot_turn_right(self, z):
+        vel.angular.z = -z
+        vel.linear.x =0
+        print('turning right')
+        comm.pub.publish(vel)
+    
+      
+
+
+
+
+'''................................. callback related functions....................................'''
+
+class CallBack():
+    def __init__(self):
+        global marker
+        self.move_base_result = 0
+    def marker_angle_callback(self, angle1):
+        global angle
+        angle = angle1.data
+        
+        
+    def actioncallback(self, values):
+        global ResetTSC
+        robot_moving_counter = 0
+        ResetTSC = True
+
+    #callback function for amcl_pose topic
+    def amcl_pose_callback(self, Pose):
+        global robot_pose
+        robot_pose = Pose
+        
+    #callback function for ar_pose_marker topic
+    def ar_pose_marker_callback(self, msg):
+        global marker, look, auto_marker_pose_update
+        marker = msg
+        if auto_marker_pose_update == True:
+            robot.update_all_markers()
+        
+    def scan_callback(self, msg):
+        global scan
+        scan = msg
+
+    def move_base_cb(self, msg):
+        self.move_base_result = msg.status.status
+
+    def drive_cb(self, msg):
+        if 6 < msg.target_id < 9:
+            sm.state_machine_run = True
+            sm.state_machine()
+            comm.table_action_server.set_succeeded(comm.table_result)
+        else:
+            print('id out of range')
+            comm.table_feedback.current_state = 'id out of range'
+            comm.table_action_server.set_aborted(comm.table_feedback)            
+        
+
 '''................................. this class handles all robot related functions ............................'''
 class RobotFunctions():
     def __init__(self):
@@ -191,12 +285,42 @@ class RobotFunctions():
         self.robot_map.qz = robot_pose.pose.pose.orientation.z
         self.robot_map.qw = robot_pose.pose.pose.orientation.w
 
+    def update_robot_map_values_slow(self):
+        self.robot_robot.pose.position.x = 0
+        self.robot_robot.pose.position.y = 0
+        self.robot_robot.pose.position.z = 0
+        self.robot_robot.pose.orientation.x = 0
+        self.robot_robot.pose.orientation.y = 0
+        self.robot_robot.pose.orientation.z = 0 
+        self.robot_robot.pose.orientation.w = 1           
 
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+        intermidiate_robot.header.frame_id = 'map' 
+
+        self.robot_map.x = intermidiate_robot.pose.position.x
+        self.robot_map.y = intermidiate_robot.pose.position.y
+        self.robot_map.z =intermidiate_robot.pose.position.z
+        self.robot_map.qz = intermidiate_robot.pose.orientation.z
+        self.robot_map.qw = intermidiate_robot.pose.orientation.w
     ''' _____________ non update related functions _________________'''
 
 
     def calculate_robot_angle(self):
-        self.update_robot_map_values()
+        self.update_robot_map_values_slow()
         #euler angle formula for ez
         self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
         self.robot_map_angle = math.degrees(self.robot_map_angle)
@@ -217,6 +341,7 @@ class RobotFunctions():
         # 4th quadrant = else ; actual range = 270 to 360
         else: 
             self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
+
                     
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
         global comm
@@ -390,8 +515,8 @@ class RobotFunctions():
         robot.calculate_robot_angle()
         print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
         #lower limit and upper limit
-        ll = 4
-        ul = 4
+        ll = 3
+        ul = 3
         # the following sert of lines handels the suddent transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
@@ -404,13 +529,20 @@ class RobotFunctions():
         else:
             current_angle = robot.robot_map_angle
 
-        
+        #implement pid type control
+        error = abs(robot.robot_map_angle - current_angle)
+        m = 0.3
+        c = 0.1
+        turning_speed = m* error +c
+        if turning_speed > 1:
+            turning_speed = 1
+
         # check angle before turning
         if target_angle > current_angle:
-            move.robot_turn_left(0.3)
+            move.robot_turn_left(turning_speed)
         else:
-            move.robot_turn_right(0.3)    
-        rospy.sleep(2)
+            move.robot_turn_right(turning_speed)    
+        rospy.sleep(1)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True
@@ -502,100 +634,6 @@ class LaserModel(object):
     #     #-45 position
         
 
-''' ....................................this class handles all robot movement related functions.......................'''
-        
-class RobotMovement(object):
-    def __init__(self):
-        global vel
-        global comm
-
-    def check_obstacle(self):
-        global scan
-        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
-        laser.set_angle_inc(scan.angle_increment)
-        self.obstacle = laser.check_obstacle()
-
-    def robot_forward(self, x):
-        self.check_obstacle()
-        if self.obstacle == False:
-            vel.linear.x = x
-            vel.angular.z =0
-            print('moving forward')
-            comm.pub.publish(vel)
-        else:
-            self.robot_stop()
-            print('obstacle')
-        return self.obstacle
-
-    def robot_stop(self):
-        vel.linear.x = 0
-        vel.angular.z =0
-        print('stopping')
-        comm.pub.publish(vel)
-
-    def robot_turn_left(self, z):
-        vel.angular.z = z
-        vel.linear.x = 0
-        # print('turning left')
-        comm.pub.publish(vel)
-
-    def robot_turn_right(self, z):
-        vel.angular.z = -z
-        vel.linear.x =0
-        print('turning right')
-        comm.pub.publish(vel)
-    
-      
-
-
-
-
-'''................................. callback related functions....................................'''
-
-class CallBack():
-    def __init__(self):
-        global marker
-        self.move_base_result = 0
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
-        
-    def actioncallback(self, values):
-        global ResetTSC
-        robot_moving_counter = 0
-        ResetTSC = True
-
-    #callback function for amcl_pose topic
-    def amcl_pose_callback(self, Pose):
-        global robot_pose
-        robot_pose = Pose
-        
-    #callback function for ar_pose_marker topic
-    def ar_pose_marker_callback(self, msg):
-        global marker, look, auto_marker_pose_update
-        marker = msg
-        if auto_marker_pose_update == True:
-            robot.update_all_markers()
-        
-    def scan_callback(self, msg):
-        global scan
-        scan = msg
-
-    def move_base_cb(self, msg):
-        self.move_base_result = msg.status.status
-
-    def drive_cb(self, msg):
-        if 6 < msg.target_id < 9:
-            sm.state_machine_run = True
-            sm.state_machine()
-            comm.table_result.final_state = 'success'
-            comm.table_action_server.set_succeeded(comm.table_result)
-        else:
-            print('id out of range')
-            comm.table_feedback.current_state = 'id out of range'
-            comm.table_action_server.set_aborted(comm.table_feedback)            
-        
 
 '''................................. state machine ....................................'''
 
@@ -642,7 +680,7 @@ class StateMachine():
         eMoving = 3
         eLook78 = 4
         eError = 5
-
+        
 
     class state(Enum):
         sInit = 0
@@ -653,6 +691,7 @@ class StateMachine():
         sTurnToTarget = 5
         sMoveToTarget = 6
         sTurnToTableCenter = 7
+        sLookError = 8
 
     def state_machine(self): 
         
@@ -675,7 +714,7 @@ class StateMachine():
             self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
             self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
             self.assign_function_to_state(drive.turn_to_table_center, self.state.sTurnToTableCenter)
-
+            self.assign_function_to_state(drive.Look_error, self.state.sLookError)
             #print current state and event
             print('\n table: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -707,7 +746,7 @@ class StateMachine():
 
             #sMoveToTarget
             self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToTableCenter)
+            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sLookError)
             self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToTableCenter)
 
             #sTurnToTableCenter
@@ -716,6 +755,9 @@ class StateMachine():
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
+
+            #sLookError
+            self.state_transition(self.state.sLookError, self.event.eTargetReached, self.state.sLookError)
 
 
             sleep(1)
@@ -737,6 +779,7 @@ class DriveToTarget():
         robot.look_towards(self.look_x,self.look_y,self.look_z, 1)
         robot.hard_code_marker_positions_simulation()
         cb.move_base_result = 0
+        self.look_concern = 0
         return sm.event.eTargetReached
     
     def go_to_home(self):
@@ -793,7 +836,12 @@ class DriveToTarget():
                 self.look_y = 0.0
                 self.look_z = 0.9
                 robot.look_towards(self.look_x, self.look_y, self.look_z, 1) 
-                return sm.event.eError
+                self.look_concern += 1
+
+                if self.look_concern > 2:
+                    return sm.event.eError
+                else: 
+                    return sm.event.eMoving
 
             elif robot.id7_detected == False  and robot.id8_detected == False:
                 self.look_z -= 0.05
@@ -862,9 +910,16 @@ class DriveToTarget():
         sm.State = sm.state.sInit
         sm.Event = sm.event.eNone
         sm.previous_state = sm.state.sInit   
+        comm.table_result.final_state = 'success'
         return sm.event.eTargetReached
 
-
+    def Look_error(self):
+        sm.state_machine_run = False
+        sm.State = sm.state.sInit
+        sm.Event = sm.event.eNone
+        sm.previous_state = sm.state.sInit  
+        comm.table_result.final_state = 'failed'      
+        return sm.event.eTargetReached 
 
 if __name__ == '__main__':
     
