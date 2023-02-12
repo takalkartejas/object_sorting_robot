@@ -95,10 +95,9 @@ class callback():
         if self.target_id == 5 or self.target_id == 6 or self.target_id == 0:
             sm.State = sm.state.sInit
             self.Event = sm.event.eNone
-            do.stm == True
-            sm.state_transition(sm.state.sInit, sm.event.eNone, sm.state.sInit)
+            sm.state_machine_run = True
             sm.state_machine()
-            comm.drop_action_server.set_succeeded(True)
+            comm.drop_action_server.set_succeeded(comm.drop_result)
             
             
          
@@ -427,7 +426,7 @@ class DropObject():
         self.gripper = self.robot.get_group('gripper')
         self.scene = PlanningSceneInterface()
         self.scene.remove_world_object()
-        self.stm = True
+        
 
 
     def init(self):
@@ -576,10 +575,17 @@ class DropObject():
         play_axcli.wait_for_result()
 
         robot.look_towards(1, 0, 1.2, 0.5)
-        do.stm = False
 
         return sm.event.eTargetReached
         
+    def task_completed(self):
+        sm.state_machine_run = False
+        sm.State = sm.state.sInit
+        sm.Event = sm.event.eNone
+        comm.drop_result.final_state = 'success'    
+        sm.state_machine_run = False   
+        return sm.event.eTargetReached
+
         
 
 
@@ -598,6 +604,7 @@ class StateMachine():
         '''state_machine'''
         self.TimeSliceCounter = 0
 
+        self.state_machine_run = False
 
 
 
@@ -631,65 +638,59 @@ class StateMachine():
 
 
     def state_machine(self): 
-        global do
-        while not rospy.is_shutdown():
-
-            if do.stm == True:
-
-                self.TimeSliceCounter += 1
-
-
-
-                #connect funtions and states here
-                    
-                #the assign flag will be set to false once any one assign statement has been executed ...
-                # to avoid repition of assignment in one loop
-                self.assign = True
-                self.transit = True
-                
-                '''assign_function_to_state(funtion, state)'''
-                self.assign_function_to_state(do.init, self.state.sInit)
-                self.assign_function_to_state(do.OctoMap, self.state.sOctoMap)
-                self.assign_function_to_state(do.LookTarget, self.state.sLookTarget)
-                self.assign_function_to_state(do.move_to, self.state.smove_to)
-                self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
-                self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
-
-                    
         
-                #print current state and event
-                print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
-                
-                #define state transitions here
-                '''state_transition(self,PrevState, event, NextState):'''
-                #sinit
-                self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-                self.state_transition(self.state.sInit, self.event.eMap, self.state.sOctoMap)
+        while self.state_machine_run:
 
-                #sOctoMap,
-                self.state_transition(self.state.sOctoMap, self.event.eNone, self.state.sOctoMap)
-                self.state_transition(self.state.sOctoMap, self.event.eTargetReached, self.state.sLookTarget)
+            self.TimeSliceCounter += 1
+            #connect funtions and states here
                 
-                #sLookTarget
-                self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
-                self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
-                
-
-                #smove_to
-                self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
-                self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
-                
-
-                #sOpen_Gripper,
-                self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
-                self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
-                
-                #
-                self.state_transition(self.state.sHome_Position, self.event.eTargetReached, self.state.sTaskCompleted)
-                
+            #the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop
+            self.assign = True
+            self.transit = True
+            
+            '''assign_function_to_state(funtion, state)'''
+            self.assign_function_to_state(do.init, self.state.sInit)
+            self.assign_function_to_state(do.OctoMap, self.state.sOctoMap)
+            self.assign_function_to_state(do.LookTarget, self.state.sLookTarget)
+            self.assign_function_to_state(do.move_to, self.state.smove_to)
+            self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
+            self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
 
                 
-                sleep(1)
+    
+            #print current state and event
+            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            
+            #define state transitions here
+            '''state_transition(self,PrevState, event, NextState):'''
+            #sinit
+            self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
+            self.state_transition(self.state.sInit, self.event.eMap, self.state.sOctoMap)
+
+            #sOctoMap,
+            self.state_transition(self.state.sOctoMap, self.event.eNone, self.state.sOctoMap)
+            self.state_transition(self.state.sOctoMap, self.event.eTargetReached, self.state.sLookTarget)
+            
+            #sLookTarget
+            self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
+            self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
+            
+
+            #smove_to
+            self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
+            self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
+            
+
+            #sOpen_Gripper,
+            self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
+            self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
+            
+            #
+            self.state_transition(self.state.sHome_Position, self.event.eTargetReached, self.state.sTaskCompleted)
+            
+
+            sleep(1)
 
 
 if __name__ == '__main__':
@@ -706,7 +707,6 @@ if __name__ == '__main__':
     sm = StateMachine()
     robot = RobotFunctions()
     
-
     comm.InitAllPublishers()
     comm.InitAllSubcribers()
     comm.InitAllActionServers()
