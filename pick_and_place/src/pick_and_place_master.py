@@ -74,6 +74,7 @@ class CommunicationChannels():
         self.drive_to_table_action_client = actionlib.SimpleActionClient('/driveToTableServer', PickPlaceAction)
         self.drive_to_bin_action_client = actionlib.SimpleActionClient('/driveToBinServer', PickPlaceAction)
         self.grasp_action_client = actionlib.SimpleActionClient('/grasp_server', PickPlaceAction)
+        self.drop_action_client = actionlib.SimpleActionClient('/drop_server', PickPlaceAction)
 
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
@@ -592,6 +593,7 @@ class StateMachine():
         sDriveToBin = 5
         sRemap = 6
         sGrasp = 7
+        sDrop = 8
 
     def state_machine(self): 
         global look
@@ -614,6 +616,7 @@ class StateMachine():
             self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
             self.assign_function_to_state(pap.decide_marker, self.state.sDecideMarker)
             self.assign_function_to_state(pap.grasp, self.state.sGrasp)
+            self.assign_function_to_state(pap.drop, self.state.sDrop)
             #print current state and event
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -642,6 +645,7 @@ class StateMachine():
             #sGrasp
             self.state_transition(self.state.sGrasp , self.event.eTargetReached, self.state.sGrasp) 
             self.state_transition(self.state.sGrasp , self.event.eFailed, self.state.sRemap)
+         
 
             #sRemap          
             self.state_transition(self.state.sRemap, self.event.eNone, self.state.sRemap)
@@ -651,6 +655,10 @@ class StateMachine():
             #sDriveToBin
             self.state_transition(self.state.sDriveToBin, self.event.eNone, self.state.sDriveToBin)
             self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDriveToTable)
+
+            #sDrop
+            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sRemap) 
+            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sRemap)
             sleep(1)
 
 
@@ -765,7 +773,14 @@ class PickAndPlace():
             sleep(0.5)
         cb.move_base_result = 0
         
-        if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker or sm.previous_state == sm.state.sGrasp:
+
+        if sm.previous_state == sm.state.sDrop:
+            if sm.event == sm.event.eTargetReached:
+                return sm.event.eDriveToTable
+            else:
+                return sm.event.eDriveToBin
+
+        elif sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker or sm.previous_state == sm.state.sGrasp:
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:
@@ -826,6 +841,15 @@ class PickAndPlace():
         else:
             return sm.event.eTargetReached
 
+    def drop(self):
+        goal = PickPlaceGoal()
+        comm.drop_action_client.send_goal(self.bin_goal)
+        comm.drop_action_client.wait_for_result()
+        self.drop_result = comm.grasp_action_client.get_result()
+        if self.drop_result.final_state == 'failed':
+            return sm.event.eFailed
+        else:
+            return sm.event.eTargetReached        
 
     def task_completed(self):
         return sm.event.eTargetReached
