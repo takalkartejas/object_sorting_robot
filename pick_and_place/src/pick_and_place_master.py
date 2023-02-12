@@ -657,8 +657,8 @@ class StateMachine():
             self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDrop)
 
             #sDrop
-            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sTaskCompleted) 
-            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sTaskCompleted)
+            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sRemap) 
+            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sRemap)
             sleep(1)
 
 
@@ -679,6 +679,7 @@ class PickAndPlace():
     def init(self):
         robot.hard_code_marker_positions_simulation()
         cb.move_base_result = 0
+        rospy.sleep(2)
         return sm.event.eTargetReached
         
     def drive_to_table(self):
@@ -751,27 +752,27 @@ class PickAndPlace():
             sleep(0.5)
         cb.move_base_result = 0
 
-        angle = 180
-        qw = math.cos(0.5*angle)
-        qz = math.sin(0.5*angle)
+        # angle = 180
+        # qw = math.cos(0.5*angle)
+        # qz = math.sin(0.5*angle)
 
-        #move to home position
-        print('turning 180 degrees')
-        robot.move_base_client(x,y,qz,qw)  
-        while cb.move_base_result  != 3:
-            sleep(0.5)
-        cb.move_base_result = 0
+        # #move to home position
+        # print('turning 180 degrees')
+        # robot.move_base_client(x,y,qz,qw)  
+        # while cb.move_base_result  != 3:
+        #     sleep(0.5)
+        # cb.move_base_result = 0
     
-        angle = 270
-        qw = math.cos(0.5*angle)
-        qz = math.sin(0.5*angle)
+        # angle = 270
+        # qw = math.cos(0.5*angle)
+        # qz = math.sin(0.5*angle)
 
-        #move to home position
-        print('turning 270 degrees')
-        robot.move_base_client(x,y,qz,qw) 
-        while cb.move_base_result  != 3:
-            sleep(0.5)
-        cb.move_base_result = 0
+        # #move to home position
+        # print('turning 270 degrees')
+        # robot.move_base_client(x,y,qz,qw) 
+        # while cb.move_base_result  != 3:
+        #     sleep(0.5)
+        # cb.move_base_result = 0
         
 
         if sm.previous_state == sm.state.sDrop:
@@ -845,7 +846,7 @@ class PickAndPlace():
         goal = PickPlaceGoal()
         comm.drop_action_client.send_goal(self.bin_goal)
         comm.drop_action_client.wait_for_result()
-        self.drop_result = comm.grasp_action_client.get_result()
+        self.drop_result = comm.drop_action_client.get_result()
         if self.drop_result.final_state == 'failed':
             return sm.event.eFailed
         else:

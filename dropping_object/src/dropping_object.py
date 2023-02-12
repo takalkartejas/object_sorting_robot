@@ -11,10 +11,12 @@ from tf.transformations import euler_from_quaternion, quaternion_from_euler
 
 from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceResult, PickPlaceFeedback #grasp_server
 
+
 '''********** message *********'''
 
 #subscriber
 from ar_track_alvar_msgs.msg import AlvarMarkers #ar_pose_marker
+from actionlib_msgs.msg import GoalStatusArray #move_group/status
 
 #publisher
 
@@ -53,6 +55,8 @@ class CommunicationChannels():
     def InitAllSubcribers(self):
         global cb
         rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
+        rospy.Subscriber('/move_group/status', GoalStatusArray, cb.moveit_callback)
+
         #self.a = rospy.Subscriber("/rosout", String, rospy.INFO)
 
         
@@ -106,7 +110,9 @@ class callback():
             comm.drop_feedback.current_state = 'id out of range'
             comm.drop_action_server.set_aborted(True)
 
-
+    def moveit_callback(self,msg):
+        last_value =  np.size(msg.status_list) -1
+        self.moveit_status = msg.status_list[last_value].status
 
         
 class ProcessData():
@@ -470,10 +476,6 @@ class DropObject():
 
         return sm.event.eTargetReached
 
-        
-
-                
-
 
     def LookTarget(self):
         global robot, marker
@@ -494,12 +496,15 @@ class DropObject():
 
         robot.look_towards(1, 0, self.look_z, 0.5)
 
-        return sm.event.eNone  
+        if self.look_z < 0.1:
+            return sm.event.eFailed
+        else:
+            return sm.event.eNone  
 
     def move_to(self):
-        global Manipulator_movement
+        
         self.status = None
-        Manipulator_movement = False
+    
         #self.result.error_code.val = None
         #robot.marker_map_values()
             #
@@ -534,12 +539,9 @@ class DropObject():
 
         self.arm.set_pose_target(target)
         self.arm.go(wait=True)
-        print(MoveBaseActionFeedback.status)
-        print(MoveItErrorCodes.SUCCESS)
-        Manipulator_movement = True
-
-        if Manipulator_movement == False:
-            return sm.event.eNone
+        rospy.sleep(4)
+        if cb.moveit_status == 4:
+            return sm.event.eFailed
         else:
             return sm.event.eDrop
 
@@ -585,6 +587,14 @@ class DropObject():
         comm.drop_result.final_state = 'success'    
         sm.state_machine_run = False   
         return sm.event.eTargetReached
+    
+    def task_failed(self):
+        sm.state_machine_run = False
+        sm.State = sm.state.sInit
+        sm.Event = sm.event.eNone
+        comm.drop_result.final_state = 'failed'    
+        sm.state_machine_run = False   
+        return sm.event.eTargetReached        
 
         
 
@@ -625,6 +635,7 @@ class StateMachine():
         eMove = 3
         eDrop = 4
         eOpen = 5
+        eFailed = 6
 
     class state(Enum):
         sInit = 0
@@ -634,6 +645,7 @@ class StateMachine():
         sOpen_Gripper = 4
         sHome_Position = 5
         sTaskCompleted = 6
+        sTaskFailed = 7
 
 
 
@@ -657,7 +669,7 @@ class StateMachine():
             self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
             self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
             self.assign_function_to_state(do.task_completed, self.state.sTaskCompleted)
-                
+            self.assign_function_to_state(do.task_failed, self.state.sTaskFailed)   
     
             #print current state and event
             print('\n drop: state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -675,12 +687,12 @@ class StateMachine():
             #sLookTarget
             self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
             self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
-            
+            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.sTaskFailed)
 
             #smove_to
             self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
             self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
-            
+            self.state_transition(self.state.smove_to, self.event.eFailed, self.state.sTaskFailed)
 
             #sOpen_Gripper,
             self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)

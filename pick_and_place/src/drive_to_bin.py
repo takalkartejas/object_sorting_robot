@@ -753,7 +753,7 @@ class StateMachine():
 
             #sTurnToAngle
             self.state_transition(self.state.sTurnToAngle, self.event.eMoving, self.state.sTurnToAngle)
-            self.state_transition(self.state.sTurnToAngle, self.event.eLook78, self.state.sLookToMarker)
+            self.state_transition(self.state.sTurnToAngle, self.event.eLook78, self.state.sTaskCompleted)
             # self.state_transition(self.state.sTurnToAngle, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sLookToMarker
@@ -795,33 +795,36 @@ class DriveToTarget():
         robot.look_towards(self.look_x,self.look_y,self.look_z)
         robot.hard_code_marker_positions_simulation()
         x, y = robot.calculate_bin_target_pose(0.8)
-        cb.move_base_result = 0
+        self.local_move_base_result = 0
         return sm.event.eTargetReached
     
     def go_to_prepose(self):
 
-        if cb.move_base_result == 0:
+        if self.local_move_base_result  == 0:
             #home position value
             # print(robot.bin_angle)
-            x, y = robot.calculate_bin_target_pose(0.9)
+            x, y = robot.calculate_bin_target_pose(0.7)
             qw = math.cos(0.5*robot.bin_angle)
             qz = math.sin(0.5*robot.bin_angle)
 
             #move to home position
             robot.move_base_client(x,y,qz,qw)
-
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eNone
         
-        elif cb.move_base_result  == 3:
+        elif self.local_move_base_result   == 3:
             cb.move_base_result = 0
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eTargetReached
 
-        elif cb.move_base_result  == 2:
+        elif self.local_move_base_result   == 2:
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eMoving
 
         else:
             print('move base failed')
-            cb.move_base_result = 0
+            self.local_move_base_result  = 0
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eNone
 
     def turn_to_angle(self):
