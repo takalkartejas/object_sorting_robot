@@ -761,7 +761,10 @@ class PickAndPlace():
         #move to home position
         print('turning 270 degrees')
         robot.move_base_client(x,y,qz,qw) 
-
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
+        
         if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker or sm.previous_state == sm.state.sGrasp:
             return sm.event.eDriveToTable
 
