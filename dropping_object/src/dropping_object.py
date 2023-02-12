@@ -578,7 +578,7 @@ class DropObject():
         robot.look_towards(1, 0, 1.2, 0.5)
         do.stm = False
 
-        return sm.event.eNone
+        return sm.event.eTargetReached
         
         
 
@@ -626,6 +626,7 @@ class StateMachine():
         smove_to = 3
         sOpen_Gripper = 4
         sHome_Position = 5
+        sTaskCompleted = 6
 
 
 
@@ -666,20 +667,27 @@ class StateMachine():
                 self.state_transition(self.state.sInit, self.event.eMap, self.state.sOctoMap)
 
                 #sOctoMap,
-                self.state_transition(self.state.sOctoMap, self.event.eTargetReached, self.state.sLookTarget)
                 self.state_transition(self.state.sOctoMap, self.event.eNone, self.state.sOctoMap)
+                self.state_transition(self.state.sOctoMap, self.event.eTargetReached, self.state.sLookTarget)
+                
+                #sLookTarget
+                self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
+                self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
+                
 
                 #smove_to
-                self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
                 self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
+                self.state_transition(self.state.smove_to, self.event.eDrop, self.state.sOpen_Gripper)
+                
 
                 #sOpen_Gripper,
-                self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
                 self.state_transition(self.state.sOpen_Gripper, self.event.eNone, self.state.sOpen_Gripper)
+                self.state_transition(self.state.sOpen_Gripper, self.event.eOpen, self.state.sHome_Position)
                 
-                #sPrintMarker
-                self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
-                self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
+                #
+                self.state_transition(self.state.sHome_Position, self.event.eTargetReached, self.state.sTaskCompleted)
+                
+
                 
                 sleep(1)
 
