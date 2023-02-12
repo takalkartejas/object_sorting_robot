@@ -9,7 +9,7 @@ from time import sleep
 from enum import Enum
 from tf.transformations import euler_from_quaternion, quaternion_from_euler
 
-from grasping_pipeline.msg import graspAction, graspGoal, graspResult, graspFeedback #grasp_server
+from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceResult, PickPlaceFeedback #grasp_server
 
 '''********** message *********'''
 
@@ -60,11 +60,11 @@ class CommunicationChannels():
 
     def InitAllActionServers(self):
         global cb
-        self.grasp_action_server = actionlib.SimpleActionServer("/drop_server", graspAction, cb.drop_action_callback, auto_start = False)
+        self.drop_action_server = actionlib.SimpleActionServer("/drop_server", PickPlaceAction, cb.drop_action_callback, auto_start = False)
         self.action_server_name = "drop_server"
-        self.grasp_action_server.start()
-        self.grasp_feedback = graspFeedback()
-        self.grasp_result = graspResult()
+        self.drop_action_server.start()
+        self.drop_feedback = PickPlaceFeedback()
+        self.drop_result = PickPlaceResult()
         print('started droppingserver')
 
     def InitAllPublishers(self):
@@ -98,14 +98,14 @@ class callback():
             do.stm == True
             sm.state_transition(sm.state.sInit, sm.event.eNone, sm.state.sInit)
             sm.state_machine()
-            comm.grasp_action_server.set_succeeded(True)
+            comm.drop_action_server.set_succeeded(True)
             
             
          
         else:
             print('id out of range')
-            comm.grasp_feedback.current_state = 'id out of range'
-            comm.grasp_action_server.set_aborted(True)
+            comm.drop_feedback.current_state = 'id out of range'
+            comm.drop_action_server.set_aborted(True)
 
 
 
@@ -684,12 +684,6 @@ class StateMachine():
                 sleep(1)
 
 
-            
-                
-
-            
-
-
 if __name__ == '__main__':
 
     rospy.init_node('dropping_object')
@@ -704,12 +698,8 @@ if __name__ == '__main__':
     sm = StateMachine()
     robot = RobotFunctions()
     
-    
-   
-    
 
     comm.InitAllPublishers()
-
     comm.InitAllSubcribers()
     comm.InitAllActionServers()
 
