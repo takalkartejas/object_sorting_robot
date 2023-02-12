@@ -84,7 +84,7 @@ class callback():
         print(msg)
         if 0 < self.id < 21:
             pross.start_processing_grasp()
-            comm.grasp_action_server.set_succeeded(True)
+            comm.grasp_action_server.set_succeeded(comm.grasp_result)
          
         else:
             print('id out of range')
@@ -120,11 +120,11 @@ class ProcessData():
             self.publish_grasping_goal(cb.id)     
             comm.flexbe_client.wait_for_result()
             result = comm.flexbe_client.get_result()
-            rospy.loginfo("Grasping Result: %s" % result)
-            
+            rospy.loginfo("Grasping Result: " + str(result.outcome))
+            comm.grasp_result.final_state = result.outcome
         else:
             print('target not detected')
-            comm.grasp_feedback.current_state = 'target not detected'
+            comm.grasp_result.final_state = 'failed'
         
     def wait_for_flexbe_client(self):
         self.counter = 0
@@ -239,19 +239,17 @@ class ProcessData():
             for i in range(np.size(local_marker.markers)):
             # The position of id_ may shift so always verify if the pos matches with required id and 
             # then save all data of ar_marker_pose topic in the variables
+                if i == cb.id or i == 7 or i ==8:
+                    if local_marker.markers[i].header.frame_id == "/map":
+                        print('\n converting to base footprint')
+                        local_marker.markers[i].pose = self.transform_to_base_footprint(local_marker.markers[i].pose)   
+                    id = local_marker.markers[i].id
+                    self.marker_array[id].pose = local_marker.markers[i].pose
+                    
+                    self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
 
-                if local_marker.markers[i].header.frame_id == "/map":
-                    print('\n converting to base footprint')
-                    local_marker.markers[i].pose = self.transform_to_base_footprint(local_marker.markers[i].pose)   
-
-                id = local_marker.markers[i].id
-                self.marker_array[id].pose = local_marker.markers[i].pose
-                
-                self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
-
-                self.lower_table(0.02)
-
-                print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
+                    self.lower_table(0.02)
+                    print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
     
     
     def lower_table(self, value):

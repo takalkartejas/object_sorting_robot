@@ -258,8 +258,7 @@ class CallBack():
     def table_callback(self,msg):
         self.table_result = msg
 
-    def bin_callback(self,msg):
-        self.bin_result = msg
+
 
 
 '''................................. this class handles all robot related functions ............................'''
@@ -614,7 +613,7 @@ class StateMachine():
             self.assign_function_to_state(pap.remap, self.state.sRemap)
             self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
             self.assign_function_to_state(pap.decide_marker, self.state.sDecideMarker)
-            
+            self.assign_function_to_state(pap.grasp, self.state.sGrasp)
             #print current state and event
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
@@ -641,7 +640,8 @@ class StateMachine():
 
 
             #sGrasp
-            self.state_transition(self.state.sGrasp , self.event.eTargetReached, self.state.sDriveToBin) 
+            self.state_transition(self.state.sGrasp , self.event.eTargetReached, self.state.sGrasp) 
+            self.state_transition(self.state.sGrasp , self.event.eFailed, self.state.sRemap)
 
             #sRemap          
             self.state_transition(self.state.sRemap, self.event.eNone, self.state.sRemap)
@@ -762,7 +762,7 @@ class PickAndPlace():
         print('turning 270 degrees')
         robot.move_base_client(x,y,qz,qw) 
 
-        if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker:
+        if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker or sm.previous_state == sm.state.sGrasp:
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:
@@ -816,7 +816,13 @@ class PickAndPlace():
         goal = PickPlaceGoal()
         goal.target_id = self.selected_id
         comm.grasp_action_client.send_goal_and_wait(goal)
-        return sm.event.eTargetReached
+        comm.grasp_action_client.wait_for_result()
+        self.grasp_result = comm.grasp_action_client.get_result()
+        if self.grasp_result.final_state == 'failed':
+            return sm.event.eFailed
+        else:
+            return sm.event.eTargetReached
+
 
     def task_completed(self):
         return sm.event.eTargetReached
