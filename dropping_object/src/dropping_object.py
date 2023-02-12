@@ -660,7 +660,7 @@ class StateMachine():
                 
     
             #print current state and event
-            print('\n state= ' + str(self.State) + ' event= ' + str(self.Event))
+            print('\n drop: state= ' + str(self.State) + ' event= ' + str(self.Event))
             
             #define state transitions here
             '''state_transition(self,PrevState, event, NextState):'''

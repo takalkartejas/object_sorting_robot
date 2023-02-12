@@ -624,7 +624,7 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sRemap)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToBin)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
@@ -654,11 +654,11 @@ class StateMachine():
 
             #sDriveToBin
             self.state_transition(self.state.sDriveToBin, self.event.eNone, self.state.sDriveToBin)
-            self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDriveToTable)
+            self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDrop)
 
             #sDrop
-            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sRemap) 
-            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sRemap)
+            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sTaskCompleted) 
+            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sTaskCompleted)
             sleep(1)
 
 

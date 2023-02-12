@@ -5,4 +5,5 @@
   <node pkg="pick_and_place" type="drive_to_table.py" name="drive_to_table" output="screen"> </node>
   <node pkg="pick_and_place" type="drive_to_bin.py" name="drive_to_bin" output="screen"> </node>
   <node pkg="grasping_pipeline" type="ex_grasping_pipeline.py" name="ex_grasping_pipeline" output="screen"></node>
+  <node pkg="dropping_object" type="dropping_object.py" name="dropping_object" output="screen"></node>
 </launch>
