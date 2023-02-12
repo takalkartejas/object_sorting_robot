@@ -92,7 +92,7 @@ class callback():
     def drop_action_callback(self, msg):
         global pross, comm
         self.target_id = msg.target_id
-        if self.target_id == 6:
+        if self.target_id == 5 or self.target_id == 6 or self.target_id == 0:
             sm.State = sm.state.sInit
             self.Event = sm.event.eNone
             do.stm == True
@@ -458,27 +458,18 @@ class DropObject():
         global robot
         self.success = False
 
-        print('Hi')
-        self.look_left = - 0.6
-        self.look_right = 0.6
 
-        robot.look_towards(1, -1, 0.9, 2)
-        print('Hi')
-        robot.look_towards(1, -1, 0.3, 2)
-
-        robot.look_towards(1, 1, 0.3, 2)
-        print('Hi')
-        robot.look_towards(1, 1, 0.9, 2)
+        robot.look_towards(1, -2, 0.9, 2)
+        robot.look_towards(1, -2, 0.3, 2)
+        robot.look_towards(1, -2, 0.9, 2)
+        robot.look_towards(1, 2, 0.3, 2)
+        robot.look_towards(1, 4, 0.3, 2)
+        robot.look_towards(1, 4, 0.9, 2)
+        robot.look_towards(1, 2, 0.3, 2)
        
-        print('Hi')
         self.success = True
 
         return sm.event.eTargetReached
-
-        #if self.success == True:
-         #   return sm.event.eTargetReached
-        #else:
-        # return sm.event.eNone
 
         
 
@@ -514,7 +505,7 @@ class DropObject():
         #robot.marker_map_values()
             #
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
-        x = robot.markers_pose[cb.target_id].x - 0.1
+        x = robot.markers_pose[cb.target_id].x + 0.4
         y = robot.markers_pose[cb.target_id].y
         z = robot.markers_pose[cb.target_id].z + 0.3
         
@@ -537,20 +528,15 @@ class DropObject():
         target.pose.orientation.z = qut[2]
         target.pose.orientation.w = qut[3]
 
-        
-    
-        if self.status == actionlib.GoalStatus.SUCCEEDED:
-            rospy.loginfo("Motion plan executed successfully.")
-        elif self.status == actionlib.GoalStatus.ABORTED:
-            if self.result.error_code.val == MoveItErrorCodes.PLANNING_FAILED:
-                rospy.logerr("No motion plan found. Aborting.")
-            else:
-                rospy.logerr("Motion plan execution failed with error code: %d", result.error_code.val)
+        #print(actionlib.GoalStatus.SUCCEEDED)
+        #print(MoveItErrorCodes.PLANNING_FAILED)
 
 
 
         self.arm.set_pose_target(target)
         self.arm.go(wait=True)
+        print(MoveBaseActionFeedback.status)
+        print(MoveItErrorCodes.SUCCESS)
         Manipulator_movement = True
 
         if Manipulator_movement == False:
