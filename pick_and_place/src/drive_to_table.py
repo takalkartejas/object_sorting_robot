@@ -296,7 +296,7 @@ class RobotFunctions():
 
         listener = tf.TransformListener()
         try:
-            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(5))
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(10))
             (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
         except Exception as e:
             rospy.logerr('#'*20+"\n\n"+str(e))
@@ -501,7 +501,7 @@ class RobotFunctions():
         self.id8_detected = False
         self.target_id_detected = False       
         if marker1 != 0:
-            for i in range(np.size(marker.markers)):    
+            for i in range(np.size(marker1.markers)):    
                     id = marker1.markers[i].id 
                     if id == 7:
                         self.id7_detected = True
@@ -736,7 +736,7 @@ class StateMachine():
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sLook78)
+            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTaskCompleted)
             self.state_transition(self.state.sLook78, self.event.eError, self.state.sLookError)
 
             #sTurnToTarget
@@ -787,7 +787,7 @@ class DriveToTarget():
         if cb.move_base_result == 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(0.5)
+            x, y = robot.calculate_table_target_pos(1)
             x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
@@ -825,7 +825,6 @@ class DriveToTarget():
     def look_7_8(self):
         robot.update_all_markers()
         robot.check_id_detection(9)
-        print(robot.id7_detected)
         if robot.id7_detected == True and robot.id8_detected == True:
             return sm.event.eTargetReached
         

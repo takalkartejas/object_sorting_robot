@@ -33,6 +33,8 @@ import tf2_geometry_msgs
 # import robot functions class
 from robot_functions import RobotFunctions
 
+from geometry_msgs.msg import PoseStamped
+
 '''initialize all golbal variables here'''
 #  marker should contain all data of ar_marker_pose topic
 marker = 0
@@ -330,7 +332,7 @@ class RobotFunctions():
             # The following lines transform the pose to base footprint frame.
             listener = tf.TransformListener()
             try:
-                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(5))
+                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(10))
                 (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
             except Exception as e:
                 rospy.logerr('#'*20+"\n\n"+str(e))
@@ -620,7 +622,7 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToTable)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDecideMarker)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
@@ -724,6 +726,7 @@ class PickAndPlace():
         qz = math.sin(0.5*angle)
         
         #move to home position
+        print('turning 0 degrees')
         robot.move_base_client(x,y,qz,qw)       
         
         while cb.move_base_result  != 3:
@@ -734,6 +737,7 @@ class PickAndPlace():
         qz = math.sin(0.5*angle)
 
         #move to home position
+        print('turning 90 degrees')
         robot.move_base_client(x,y,qz,qw)  
         while cb.move_base_result  != 3:
             sleep(0.5)
@@ -744,6 +748,7 @@ class PickAndPlace():
         qz = math.sin(0.5*angle)
 
         #move to home position
+        print('turning 180 degrees')
         robot.move_base_client(x,y,qz,qw)  
         while cb.move_base_result  != 3:
             sleep(0.5)
@@ -754,9 +759,10 @@ class PickAndPlace():
         qz = math.sin(0.5*angle)
 
         #move to home position
+        print('turning 270 degrees')
         robot.move_base_client(x,y,qz,qw) 
 
-        if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit:
+        if sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker:
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:
@@ -777,11 +783,13 @@ class PickAndPlace():
                 marker_base  = robot.update_marker_base_value(robot.markers_pose[current_id])
                 x = marker_base.x
                 y = marker_base.y
-                diag = math.sqrt(x**2 + y**2)
+                diag = math.sqrt(x**2 + 7*y**2)
+                print('\n id= ' + str(current_id) + ' x= ' + str(x) + ' y= ' + str(y) + ' diag= ' + str(diag))
                 if diag < min_diag:
                     min_diag =  diag
                     self.selected_id = current_id
-                    self.bin_goal = 5
+                    self.bin_goal.target_id = 5
+            current_id += 1
         current_id = 9
         while current_id <= 12:
             robot.update_all_markers()
@@ -790,11 +798,13 @@ class PickAndPlace():
                 marker_base  = robot.update_marker_base_value(robot.markers_pose[current_id])
                 x = marker_base.x
                 y = marker_base.y
-                diag = math.sqrt(x**2 + y**2)
+                diag = math.sqrt(x**2 + 7*y**2)
+                print('\n id= ' + str(current_id) + ' x= ' + str(x) + ' y= ' + str(y) + ' diag= ' + str(diag))
                 if diag < min_diag:
                     min_diag =  diag
                     self.selected_id = current_id
-                    self.bin_goal = 6
+                    self.bin_goal.target_id = 6
+            current_id += 1
 
         print('\n selected ' + str(self.selected_id))
         if self.selected_id == 0:
