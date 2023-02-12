@@ -239,18 +239,15 @@ class ProcessData():
             for i in range(np.size(local_marker.markers)):
             # The position of id_ may shift so always verify if the pos matches with required id and 
             # then save all data of ar_marker_pose topic in the variables
-                if i == cb.id or i == 7 or i ==8:
+                id = local_marker.markers[i].id
+                if id == cb.id or id == 7 or id == 8:
                     if local_marker.markers[i].header.frame_id == "/map":
                         print('\n converting to base footprint')
                         local_marker.markers[i].pose = self.transform_to_base_footprint(local_marker.markers[i].pose)   
-                    id = local_marker.markers[i].id
                     self.marker_array[id].pose = local_marker.markers[i].pose
-                    
                     self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
-
-                    self.lower_table(0.02)
                     print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
-    
+            self.lower_table(0.02)
     
     def lower_table(self, value):
         self.marker_array[7].pose.pose.position.z = self.marker_array[7].pose.pose.position.z - value
