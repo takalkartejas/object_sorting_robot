@@ -656,7 +656,7 @@ class StateMachine():
             self.assign_function_to_state(do.move_to, self.state.smove_to)
             self.assign_function_to_state(do.Open_Gripper, self.state.sOpen_Gripper)
             self.assign_function_to_state(do.Home_Position, self.state.sHome_Position)
-
+            self.assign_function_to_state(do.task_completed, self.state.sTaskCompleted)
                 
     
             #print current state and event
