@@ -466,15 +466,10 @@ class DropObject():
         self.success = False
         self.scene = PlanningSceneInterface()
         self.scene.remove_world_object()
-        self.scene.remove_attached_object()
-        rospy.sleep(0.1)
-        self.scene.remove_attached_object()
-        rospy.sleep(0.1)
-        self.scene.remove_attached_object()
-        rospy.sleep(0.1)
-        self.scene.remove_attached_object()
-        rospy.sleep(0.1)
-        self.scene.remove_attached_object()
+        for i in range(0,10):
+            self.scene.remove_attached_object()
+            rospy.sleep(0.1)
+
         robot.look_towards(1, -1, 0.3, 3)
         rospy.sleep(3)
         robot.look_towards(1, -1, 0.9, 3)

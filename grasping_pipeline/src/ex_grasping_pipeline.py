@@ -186,7 +186,7 @@ class ProcessData():
 
     def rotate_90(self, marker_pose):
         marker_pose.header.frame_id = 'base_footprint'
-        marker_pose.pose.position.x += 0.050/2 # Setting marker pose to the center of the object.
+        marker_pose.pose.position.x += (self.marker_array[cb.id].dim.x - 0.1) /2 # Setting marker pose to the center of the object.
         orientation_q = marker_pose.pose.orientation
         orientation_list = [orientation_q.x, orientation_q.y, orientation_q.z, orientation_q.w]
         #(roll, pitch, yaw) = euler_from_quaternion (orientation_list)

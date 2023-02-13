@@ -220,7 +220,7 @@ class RobotFunctions():
         global marker
         marker1 = marker  
         if marker1 != 0:
-            for i in range(np.size(marker.markers)):    
+            for i in range(np.size(marker1.markers)):    
                     id = marker1.markers[i].id 
                     self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
                     self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
@@ -532,7 +532,7 @@ class RobotFunctions():
         #implement pid type control
         error = abs(robot.robot_map_angle - current_angle)
         m = 0.3
-        c = 0.1
+        c = 0.2
         turning_speed = m* error +c
         if turning_speed > 1:
             turning_speed = 1
@@ -540,9 +540,17 @@ class RobotFunctions():
         # check angle before turning
         if target_angle > current_angle:
             move.robot_turn_left(turning_speed)
+            rospy.sleep(0.1)
+            move.robot_turn_left(turning_speed)
+            rospy.sleep(0.1)
+                                          
         else:
-            move.robot_turn_right(turning_speed)    
-        rospy.sleep(2)
+            move.robot_turn_right(turning_speed) 
+            rospy.sleep(0.1)   
+            move.robot_turn_right(turning_speed) 
+            rospy.sleep(0.1)
+
+        rospy.sleep(0.1)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True
@@ -760,7 +768,7 @@ class StateMachine():
             self.state_transition(self.state.sLookError, self.event.eTargetReached, self.state.sLookError)
 
 
-            sleep(1)
+            sleep(0.1)
 
 
 
@@ -788,7 +796,7 @@ class DriveToTarget():
         if self.local_move_base_result== 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(0.7)
+            x, y = robot.calculate_table_target_pos(0.65)
             x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
@@ -827,8 +835,8 @@ class DriveToTarget():
         
 
     def look_7_8(self):
-        robot.look_towards(self.look_x,self.look_y,self.look_z, 2)
-        rospy.sleep(3)
+        robot.look_towards(self.look_x,self.look_y,self.look_z, 0.5)
+        rospy.sleep(0.5)
         robot.update_all_markers()
         robot.check_id_detection(9)
         if robot.id7_detected == True and robot.id8_detected == True:

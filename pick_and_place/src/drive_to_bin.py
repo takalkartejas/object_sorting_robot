@@ -130,7 +130,7 @@ class RobotFunctions():
         global marker
         marker1 = marker  
         if marker1 != 0:
-            for i in range(np.size(marker.markers)):    
+            for i in range(np.size(marker1.markers)):    
                     id = marker1.markers[i].id 
                     self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
                     self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
@@ -336,6 +336,12 @@ class RobotFunctions():
         self.markers_pose[5].z = 0.4723
         self.pringle_bin_angle = 40*math.pi/180
 
+        # #pringles drop location
+        # self.markers_pose[5].x = 3.43
+        # self.markers_pose[5].y = -1.25
+        # self.markers_pose[5].z = 0.4723
+        # self.pringle_bin_angle = 40*math.pi/180
+
         #cans drop location
         self.markers_pose[6].x = -0.168354132679
         self.markers_pose[6].y = -2.77865477915
@@ -386,9 +392,11 @@ class RobotFunctions():
             
         else:
             self.bin_angle = self.can_bin_angle
+            dist = dist + 0.15
 
         target_x = self.markers_pose[cb.target_bin].x -  dist*math.cos(self.bin_angle)
         target_y = self.markers_pose[cb.target_bin].y -  dist*math.sin(self.bin_angle)
+
         return target_x, target_y
     
     def calulate_angle_of_point(self,x2,y2):
@@ -454,7 +462,7 @@ class RobotFunctions():
         #implement pid type control
         error = abs(robot.robot_map_angle - current_angle)
         m = 0.3
-        c = 0.1
+        c = 0.2
         turning_speed = m* error +c
         if turning_speed > 1:
             turning_speed = 1
@@ -462,9 +470,17 @@ class RobotFunctions():
         # check angle before turning
         if target_angle > current_angle:
             move.robot_turn_left(turning_speed)
+            rospy.sleep(0.1)
+            move.robot_turn_left(turning_speed)
+            rospy.sleep(0.1)
+                                          
         else:
-            move.robot_turn_right(turning_speed)    
-        rospy.sleep(2)
+            move.robot_turn_right(turning_speed) 
+            rospy.sleep(0.1)   
+            move.robot_turn_right(turning_speed) 
+            rospy.sleep(0.1)
+
+        rospy.sleep(0.1)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True

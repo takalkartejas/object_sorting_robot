@@ -302,7 +302,7 @@ class RobotFunctions():
         global marker
         marker1 = marker  
         if marker1 != 0:
-            for i in range(np.size(marker.markers)):    
+            for i in range(np.size(marker1.markers)):    
                     id = marker1.markers[i].id 
                     self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
                     self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
@@ -624,7 +624,7 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDrop)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sRemap)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
@@ -657,8 +657,8 @@ class StateMachine():
             self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDrop)
 
             #sDrop
-            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sTaskCompleted) 
-            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sTaskCompleted)
+            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sRemap) 
+            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sRemap)
             sleep(1)
 
 
@@ -679,7 +679,7 @@ class PickAndPlace():
     def init(self):
         robot.hard_code_marker_positions()
         cb.move_base_result = 0
-        rospy.sleep(2)
+        rospy.sleep(4)
         return sm.event.eTargetReached
         
     def drive_to_table(self):
@@ -773,28 +773,37 @@ class PickAndPlace():
         while cb.move_base_result  != 3:
             sleep(0.5)
         cb.move_base_result = 0
-        
+
+        angle = 90
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
+
+        #move to home position
+        print('turning 90 degrees')
+        robot.move_base_client(x,y,qz,qw) 
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
 
         if sm.previous_state == sm.state.sDrop:
-            if sm.event == sm.event.eTargetReached:
+            if sm.Event == sm.event.eTargetReached:
                 return sm.event.eDriveToTable
             else:
                 return sm.event.eDriveToBin
 
         elif sm.previous_state == sm.state.sGrasp:
             print('grasped')
-            if sm.event == sm.event.eTargetReached:
-                return sm.event.eDriveToBin
-            else:
-                print('else selected')
+            if sm.Event == sm.event.eFailed:
                 return sm.event.eDriveToTable
+            else:
+                return sm.event.eDriveToBin
             
         elif sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker:
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:
-            if self.table_result.final_state == 'failed':
-                print('going back to table')
+            if sm.Event == sm.event.eFailed:
+                return sm.event.eDriveToTable
             else:
                 return sm.event.eDriveToBin 
 
