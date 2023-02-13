@@ -366,7 +366,9 @@ class SeeTable():
     def __init__(self):
         global marker, robot_pose, robot
         
-        
+        # self.look_z = 0.9
+        # self.look_y = 0.0
+        # self.look_x = 1.0
         #self.look_down = [None]*4
         #self.look_down[2]  = 1
         #self.look_right = [1, 0, 0]
@@ -377,51 +379,44 @@ class SeeTable():
         self.look_z = 1.2
         self.look_y = 0.0
         self.look_x = 1.0
-        robot.look_towards(self.look_x, self.look_y, self.look_z)
+        #robot.look_towards(self.look_x, self.look_y, self.look_z)
         print('initializing')
         return sm.event.eTargetReached
 
 
     def look_7_8(self):
+        print('look 7 8')
         robot.update_all_markers()
         # robot.print_marker(2000)
-        robot.check_id_detection(9)
+        robot.check_id_detection(10)
         # print('\n id7= ' + str(robot.id7_detected))
         # print('\n id8= ' + str(robot.id8_detected))
         # print('\n target= ' + str(robot.target_id_detected))
+        # robot.look_towards(self.look_x, self.look_y, self.look_z)
 
         if robot.id7_detected == True and robot.id8_detected == True and robot.target_id_detected == True:
-            return sm.event.eTargetReached
-
-        elif robot.id7_detected == False  and robot.id8_detected == False:
+            print ('All markers detected')
+            exit ()
+        # return sm.event.eTargetReached
+        #else :
+        #    robot.look_towards(self.look_x, self.look_y, self.look_z)
+        
+        if robot.id7_detected == False  and robot.id8_detected == False:
+            print('Finding 7 and 8')
+            robot.look_towards(self.look_x, self.look_y, self.look_z)
             self.look_z -= 0.05
         
         elif robot.id8_detected == True:
-            self.look_y -=0.05
+            print('marker 8 detected, finding 7')
+            robot.look_towards(self.look_x, self.look_y, self.look_z)
+            self.look_y -= 0.05
 
         elif robot.id7_detected == True:
+            print('marker 7 detected, finding 8')
+            robot.look_towards(self.look_x, self.look_y, self.look_z)
             self.look_y +=0.05
-
-        robot.look_towards(self.look_x, self.look_y, self.look_z)    
-
-
-        
-        #     robot.look_towards(0, 0, 0.5)
-        #     robot.update_all_markers()
-            
-        #     if  id == 7:
-        #         print(id)
-        #         robot.look_towards(-1, 0, 0)
-        #         robot.update_all_markers()
-        #     elif id == 8:
-        #         robot.look_towards(1, 0, 0)
-        #         robot.update_all_markers()
-        #     elif id == 7 and id == 8:
-        #         break
-        #     rospy.sleep(0.5)
-                    
-
-        return sm.event.eNone  
+       
+        return sm.event.eTargetReached  
 
 
         
@@ -490,7 +485,7 @@ class StateMachine():
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
             self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sTableSeen)
 
-
+        
             sleep(1)
 
 
