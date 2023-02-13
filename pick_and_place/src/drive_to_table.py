@@ -366,8 +366,8 @@ class RobotFunctions():
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
         goal_point_head.goal.min_duration=rospy.Duration(time)
         comm.pub_point_head.publish(goal_point_head) 
-        rospy.sleep(0.2)
-        comm.pub_point_head.publish(goal_point_head)
+        # rospy.sleep(0.2)
+        # comm.pub_point_head.publish(goal_point_head)
 
     def print_marker(self, id):
         # id=2000 indicates print them all
@@ -542,7 +542,7 @@ class RobotFunctions():
             move.robot_turn_left(turning_speed)
         else:
             move.robot_turn_right(turning_speed)    
-        rospy.sleep(1)
+        rospy.sleep(2)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True
@@ -776,37 +776,41 @@ class DriveToTarget():
         
     
     def sInit(self):
-        robot.look_towards(self.look_x,self.look_y,self.look_z, 1)
-        robot.hard_code_marker_positions_simulation()
+        # robot.look_towards(self.look_x,self.look_y,self.look_z, 2)
+        robot.hard_code_marker_positions()
         cb.move_base_result = 0
+        self.local_move_base_result = 0
         self.look_concern = 0
         return sm.event.eTargetReached
     
     def go_to_home(self):
         
-        if cb.move_base_result == 0:
+        if self.local_move_base_result== 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(1)
+            x, y = robot.calculate_table_target_pos(0.7)
             x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
 
             #move to home position
             robot.move_base_client(x,y,qz,qw)
-
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eNone
         
-        elif cb.move_base_result  == 3:
+        elif self.local_move_base_result == 3:
             cb.move_base_result = 0
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eTargetReached
 
-        elif cb.move_base_result  == 2:
+        elif self.local_move_base_result  == 2:
+            self.local_move_base_result = cb.move_base_result
             return sm.event.eMoving
 
         else:
             print('move base failed')
-            cb.move_base_result = 0
+            self.local_move_base_result  = 0
+            
             return sm.event.eNone
 
     def turn_to_90(self):
@@ -823,6 +827,8 @@ class DriveToTarget():
         
 
     def look_7_8(self):
+        robot.look_towards(self.look_x,self.look_y,self.look_z, 2)
+        rospy.sleep(3)
         robot.update_all_markers()
         robot.check_id_detection(9)
         if robot.id7_detected == True and robot.id8_detected == True:
@@ -910,7 +916,7 @@ class DriveToTarget():
         sm.Event = sm.event.eNone
         sm.previous_state = sm.state.sInit   
         comm.table_result.final_state = 'success'
-        return sm.event.eTargetReached
+        return sm.event.eNone
 
     def Look_error(self):
         sm.state_machine_run = False
@@ -918,7 +924,7 @@ class DriveToTarget():
         sm.Event = sm.event.eNone
         sm.previous_state = sm.state.sInit  
         comm.table_result.final_state = 'failed'      
-        return sm.event.eTargetReached 
+        return sm.event.eNone
 
 if __name__ == '__main__':
     

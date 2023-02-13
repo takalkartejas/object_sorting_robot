@@ -96,7 +96,7 @@ class callback():
     def drop_action_callback(self, msg):
         global pross, comm
         self.target_id = msg.target_id
-        if self.target_id == 5 or self.target_id == 6 or self.target_id == 0:
+        if self.target_id == 5 or self.target_id == 6 :
             sm.State = sm.state.sInit
             self.Event = sm.event.eNone
             sm.state_machine_run = True
@@ -111,8 +111,10 @@ class callback():
             comm.drop_action_server.set_aborted(True)
 
     def moveit_callback(self,msg):
-        last_value =  np.size(msg.status_list) -1
-        self.moveit_status = msg.status_list[last_value].status
+        if np.size(msg.status_list) !=0:
+            last_value =  np.size(msg.status_list) -1
+            self.moveit_status = msg.status_list[last_value].status
+        
 
         
 class ProcessData():
@@ -430,8 +432,8 @@ class DropObject():
         self.robot = RobotCommander()
         self.arm = self.robot.get_group('arm_torso')
         self.gripper = self.robot.get_group('gripper')
-        self.scene = PlanningSceneInterface()
-        self.scene.remove_world_object()
+        
+        
         
 
 
@@ -441,8 +443,8 @@ class DropObject():
         self.look_z = 0.8
         self.look_x = 1
         self.look_y = 0
-        
-
+        self.scene = PlanningSceneInterface()
+        self.scene.remove_world_object()
 
         
         robot.look_towards(self.look_x, self.look_y, self.look_z, 1)
@@ -462,16 +464,29 @@ class DropObject():
     def OctoMap(self):
         global robot
         self.success = False
-
-
-        robot.look_towards(1, -2, 0.9, 2)
-        robot.look_towards(1, -2, 0.3, 2)
-        robot.look_towards(1, -2, 0.9, 2)
-        robot.look_towards(1, 2, 0.3, 2)
-        robot.look_towards(1, 4, 0.3, 2)
-        robot.look_towards(1, 4, 0.9, 2)
-        robot.look_towards(1, 2, 0.3, 2)
-       
+        self.scene = PlanningSceneInterface()
+        self.scene.remove_world_object()
+        self.scene.remove_attached_object()
+        rospy.sleep(0.1)
+        self.scene.remove_attached_object()
+        rospy.sleep(0.1)
+        self.scene.remove_attached_object()
+        rospy.sleep(0.1)
+        self.scene.remove_attached_object()
+        rospy.sleep(0.1)
+        self.scene.remove_attached_object()
+        robot.look_towards(1, -1, 0.3, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, -1, 0.9, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 0, 0.9, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 1, 0.9, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 1, 0.3, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 0, 0.3, 3)
+        rospy.sleep(3)
         self.success = True
 
         return sm.event.eTargetReached
@@ -509,7 +524,7 @@ class DropObject():
         #robot.marker_map_values()
             #
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
-        x = robot.markers_pose[cb.target_id].x + 0.4
+        x = robot.markers_pose[cb.target_id].x - 0.1
         y = robot.markers_pose[cb.target_id].y
         z = robot.markers_pose[cb.target_id].z + 0.3
         
@@ -539,7 +554,7 @@ class DropObject():
 
         self.arm.set_pose_target(target)
         self.arm.go(wait=True)
-        rospy.sleep(4)
+        rospy.sleep(2)
         if cb.moveit_status == 4:
             return sm.event.eFailed
         else:
@@ -586,7 +601,7 @@ class DropObject():
         sm.Event = sm.event.eNone
         comm.drop_result.final_state = 'success'    
         sm.state_machine_run = False   
-        return sm.event.eTargetReached
+        return sm.event.eNone
     
     def task_failed(self):
         sm.state_machine_run = False
@@ -594,7 +609,7 @@ class DropObject():
         sm.Event = sm.event.eNone
         comm.drop_result.final_state = 'failed'    
         sm.state_machine_run = False   
-        return sm.event.eTargetReached        
+        return sm.event.eNone        
 
         
 

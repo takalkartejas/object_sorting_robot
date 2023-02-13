@@ -624,7 +624,7 @@ class StateMachine():
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDriveToBin)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sDrop)
 
             #sDriveToTable
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
@@ -643,7 +643,7 @@ class StateMachine():
 
 
             #sGrasp
-            self.state_transition(self.state.sGrasp , self.event.eTargetReached, self.state.sGrasp) 
+            self.state_transition(self.state.sGrasp , self.event.eTargetReached, self.state.sRemap) 
             self.state_transition(self.state.sGrasp , self.event.eFailed, self.state.sRemap)
          
 
@@ -657,8 +657,8 @@ class StateMachine():
             self.state_transition(self.state.sDriveToBin, self.event.eTargetReached, self.state.sDrop)
 
             #sDrop
-            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sRemap) 
-            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sRemap)
+            self.state_transition(self.state.sDrop , self.event.eTargetReached, self.state.sTaskCompleted) 
+            self.state_transition(self.state.sDrop , self.event.eFailed, self.state.sTaskCompleted)
             sleep(1)
 
 
@@ -671,13 +671,13 @@ class PickAndPlace():
 
         self.look_x =1.0
         self.look_y =0.0
-        self.look_z =0.8 
+        self.look_z =1.0 
 
         self.bin_goal = PickPlaceGoal()
         self.bin_goal.target_id = 5     
     
     def init(self):
-        robot.hard_code_marker_positions_simulation()
+        robot.hard_code_marker_positions()
         cb.move_base_result = 0
         rospy.sleep(2)
         return sm.event.eTargetReached
@@ -752,27 +752,27 @@ class PickAndPlace():
             sleep(0.5)
         cb.move_base_result = 0
 
-        # angle = 180
-        # qw = math.cos(0.5*angle)
-        # qz = math.sin(0.5*angle)
+        angle = 180
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
 
-        # #move to home position
-        # print('turning 180 degrees')
-        # robot.move_base_client(x,y,qz,qw)  
-        # while cb.move_base_result  != 3:
-        #     sleep(0.5)
-        # cb.move_base_result = 0
+        #move to home position
+        print('turning 180 degrees')
+        robot.move_base_client(x,y,qz,qw)  
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
     
-        # angle = 270
-        # qw = math.cos(0.5*angle)
-        # qz = math.sin(0.5*angle)
+        angle = 270
+        qw = math.cos(0.5*angle)
+        qz = math.sin(0.5*angle)
 
-        # #move to home position
-        # print('turning 270 degrees')
-        # robot.move_base_client(x,y,qz,qw) 
-        # while cb.move_base_result  != 3:
-        #     sleep(0.5)
-        # cb.move_base_result = 0
+        #move to home position
+        print('turning 270 degrees')
+        robot.move_base_client(x,y,qz,qw) 
+        while cb.move_base_result  != 3:
+            sleep(0.5)
+        cb.move_base_result = 0
         
 
         if sm.previous_state == sm.state.sDrop:
@@ -781,7 +781,15 @@ class PickAndPlace():
             else:
                 return sm.event.eDriveToBin
 
-        elif sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker or sm.previous_state == sm.state.sGrasp:
+        elif sm.previous_state == sm.state.sGrasp:
+            print('grasped')
+            if sm.event == sm.event.eTargetReached:
+                return sm.event.eDriveToBin
+            else:
+                print('else selected')
+                return sm.event.eDriveToTable
+            
+        elif sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker:
             return sm.event.eDriveToTable
 
         elif sm.previous_state == sm.state.sDriveToTable:

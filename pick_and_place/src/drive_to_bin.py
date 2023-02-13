@@ -464,7 +464,7 @@ class RobotFunctions():
             move.robot_turn_left(turning_speed)
         else:
             move.robot_turn_right(turning_speed)    
-        rospy.sleep(1)
+        rospy.sleep(2)
 
         if target_angle - ll < current_angle < target_angle + ul:
             return True
@@ -788,12 +788,12 @@ class DriveToTarget():
 
         self.look_x =1.0
         self.look_y =0.0
-        self.look_z =0.8
+        self.look_z =1.0
         
     
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
-        robot.hard_code_marker_positions_simulation()
+        robot.hard_code_marker_positions()
         x, y = robot.calculate_bin_target_pose(0.8)
         self.local_move_base_result = 0
         return sm.event.eTargetReached
@@ -896,7 +896,7 @@ class DriveToTarget():
         sm.State = sm.state.sInit
         sm.Event = sm.event.eNone
         sm.previous_state = sm.state.sInit        
-        return sm.event.eTargetReached
+        return sm.event.eNone
 
 
 

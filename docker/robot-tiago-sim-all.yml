@@ -20,7 +20,7 @@ services:
         - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
         - /home/tejas/catkin_ws/src/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
         - $HOME/.Xauthority:/root/.Xauthority
-    command: /bin/bash -c "catkin build ex_ar_reader grasping_pipeline go_to_aruco pick_and_place; source devel/setup.bash; tail -f /dev/null "
+    command: /bin/bash -c "catkin build dropping_object ex_ar_reader grasping_pipeline go_to_aruco pick_and_place; source devel/setup.bash; tail -f /dev/null "
 
 
   qr-code-reader:
