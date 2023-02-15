@@ -83,10 +83,13 @@ class callback():
 
     def __init__(self):
         self.id = 2000
+        self.auto_marker_pose_update= False
     
     def ar_pose_marker_callback(self, msg):
         global marker 
         marker = msg
+        if self.auto_marker_pose_update == True:
+            robot.update_all_markers()
 
     def feedback_callback(self, feedback):
         global feedback_flag
@@ -445,7 +448,7 @@ class DropObject():
         self.look_y = 0
         self.scene = PlanningSceneInterface()
         self.scene.remove_world_object()
-
+        cb.auto_marker_pose_update = True
         
         robot.look_towards(self.look_x, self.look_y, self.look_z, 1)
         print('success')
@@ -697,7 +700,7 @@ class StateMachine():
             #sLookTarget
             self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
             self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
-            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.sTaskFailed)
+            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.smove_to)
 
             #smove_to
             self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
