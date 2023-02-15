@@ -1,0 +1,26 @@
+{
+  "configurations": [
+    {
+      "browse": {
+        "databaseFilename": "${default}",
+        "limitSymbolsToIncludedHeaders": false
+      },
+      "includePath": [
+        "/home/animesh/catkin_ws/devel/include/**",
+        "/opt/ros/noetic/include/**",
+        "/home/animesh/colcon_ws/install/hunter_base/include/**",
+        "/home/animesh/colcon_ws/install/hunter_msgs/include/**",
+        "/home/animesh/colcon_ws/install/pcl_conversions/include/**",
+        "/home/animesh/colcon_ws/install/zed_interfaces/include/**",
+        "/home/animesh/catkin_ws/src/tiago_tutorials/tiago_pcl_tutorial/include/**",
+        "/usr/include/**"
+      ],
+      "name": "ROS",
+      "intelliSenseMode": "gcc-x64",
+      "compilerPath": "/usr/bin/gcc",
+      "cStandard": "gnu11",
+      "cppStandard": "c++14"
+    }
+  ],
+  "version": 4
+}

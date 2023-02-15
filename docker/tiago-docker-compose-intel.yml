@@ -1,36 +1,96 @@
 version: '2.4'
 services:
-  tiago-base:
-    container_name: aamr-tiago-sim
-    image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
-    environment:
-        ROS_IP: $ROS_IP
-        ROS_HOSTNAME: $ROS_HOSTNAME
-        ROS_MASTER_URI: $ROS_MASTER_URI
-        DISPLAY: $DISPLAY
-        QT_X11_NO_MITSHM: '1'
-    network_mode: host
-    stdin_open: true
-    privileged: true
-    volumes:
-        - /tmp/.X11-unix:/tmp/.X11-unix
-        - $HOME/.Xauthority:/root/.Xauthority
-        - /home/tejas/catkin_ws/src/aamr/tt-213268_tier3:/root/catkin_ws/src/tier3
-    command: roslaunch kurt_bringup_sim kurt_sim_nav.launch world:=robo_lab/model.sdf map:=/root/catkin_ws/src/prj-iki-robotics/knowledgebase/ros-iki-object-models/iki_object_models/models/robo_lab/map gzpose:="-x -3.0 -y 5.0 -z 0.0 -R 0.0 -P 0.0 -Y 0.0"
-
   tiago-workspace:
     container_name: aamr-tiago-workspace
     image: fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt:dev-melodic
+    #runtime: nvidia
     environment:
         ROS_IP: $ROS_IP
         ROS_HOSTNAME: $ROS_HOSTNAME
         ROS_MASTER_URI: $ROS_MASTER_URI
         DISPLAY: $DISPLAY
         QT_X11_NO_MITSHM: '1'
+        NVIDIA_VISIBLE_DEVICES: all
+        NVIDIA_DRIVER_CAPABILITIES: compute,video,utility,graphics
     network_mode: host
     stdin_open: true
     privileged: true
     volumes:
         - /tmp/.X11-unix:/tmp/.X11-unix
+        - /home/animesh/catkin_ws/Tejas/tt-213268_tier3:/root/catkin_ws/src/tier3
+        - /home/animesh/catkin_ws/Tejas/tiago/tiago_tutorials:/catkin_ws/src/external/pal/tiago_tutorials/tiago_aruco_demo
         - $HOME/.Xauthority:/root/.Xauthority
-    command: tail -f /dev/null
+    command: /bin/bash -c "catkin build dropping_object ex_ar_reader grasping_pipeline go_to_aruco pick_and_place; source devel/setup.bash; tail -f /dev/null "
+
+
+  qr-code-reader:
+    container_name: qr-code-reader
+    image: fbe-dockerreg.rwu.de/prj-iki-robotics/utils/code-reader-qr:master
+    environment:
+      ROS_IP: $ROS_IP
+      ROS_HOSTNAME: $ROS_HOSTNAME
+      ROS_MASTER_URI: $ROS_MASTER_URI
+      WAIT_FOR_ROSCORE: 1
+    stdin_open: true
+    network_mode: host
+    restart: "unless-stopped"
+    tty: true
+    command: /bin/bash -c  " sleep 20s; roslaunch ar_track_alvar pr2_indiv_no_kinect.launch cam_info_topic:=/xtion/rgb/camera_info cam_image_topic:=/xtion/rgb/image_raw output_frame:=/map marker_size:=5.5 max_new_marker_error:=0.08 max_track_error:=0.02"
+
+  flexbe-onboard:
+    container_name: aamr-flexbe-onboard
+    image: fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline:main
+    environment:
+      WAIT_FOR_ROSCORE: 1
+      ROS_IP: $ROS_IP
+      ROS_MASTER_URI: $ROS_MASTER_URI
+      ROS_HOSTNAME: $ROS_HOSTNAME
+      DISPLAY: $DISPLAY
+      QT_X11_NO_MITSHM: '1'
+    stdin_open: true
+    restart: 'unless-stopped'
+    privileged: true
+    network_mode: host
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - $HOME/.Xauthority:/root/.Xauthority
+    command: /bin/bash -c  "sleep 20s; roslaunch flexbe_onboard behavior_onboard.launch "
+
+  flexbe-action-server:
+    container_name: aamr-flexbe-action-server
+    image: fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline:main
+    environment:
+      WAIT_FOR_ROSCORE: 1
+      ROS_IP: $ROS_IP
+      ROS_MASTER_URI: $ROS_MASTER_URI
+      ROS_HOSTNAME: $ROS_HOSTNAME
+      DISPLAY: $DISPLAY
+      QT_X11_NO_MITSHM: '1'
+    stdin_open: true
+    restart: 'unless-stopped'
+    privileged: true
+    network_mode: host
+    depends_on:
+      - flexbe-onboard
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - $HOME/.Xauthority:/root/.Xauthority
+    command: /bin/bash -c  " sleep 20s; rosrun flexbe_widget be_action_server"
+
+  arm-movement:
+    container_name: aamr-arm-movement
+    image: fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline:main
+    environment:
+      WAIT_FOR_ROSCORE: 1
+      ROS_IP: $ROS_IP
+      ROS_MASTER_URI: $ROS_MASTER_URI
+      ROS_HOSTNAME: $ROS_HOSTNAME
+      DISPLAY: $DISPLAY
+      QT_X11_NO_MITSHM: '1'
+    stdin_open: true
+    restart: 'unless-stopped'
+    network_mode: host
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - $HOME/.Xauthority:/root/.Xauthority
+    command: /bin/bash -c  " sleep 20s; roslaunch arm_movement arm_movement.launch"
