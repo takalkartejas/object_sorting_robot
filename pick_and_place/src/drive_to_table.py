@@ -286,6 +286,9 @@ class RobotFunctions():
         self.robot_map.qw = robot_pose.pose.pose.orientation.w
 
     def update_robot_map_values_slow(self):
+        # it is necessary to get accurate angle repeatedly,...
+        #  it is not using amcl_pose it is using transformation for that....
+        #  Amcl pose updates for 10 degree angle rotation which is useless for aligning.
         self.robot_robot.pose.position.x = 0
         self.robot_robot.pose.position.y = 0
         self.robot_robot.pose.position.z = 0
@@ -320,7 +323,10 @@ class RobotFunctions():
 
 
     def calculate_robot_angle(self):
-        self.update_robot_map_values_slow()
+        # it is necessary to get accurate angle repeatedly,...
+        #  it is not using amcl_pose it is using transformation for that....
+        #  Amcl pose updates for 10 degree angle rotation which is useless for aligning.
+        self.update_robot_map_values_slow() 
         #euler angle formula for ez
         self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
         self.robot_map_angle = math.degrees(self.robot_map_angle)
@@ -469,30 +475,30 @@ class RobotFunctions():
         print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
         return table_target_x, table_target_y
     
-    def calulate_angle_of_point(self,x2,y2):
+    # def calulate_angle_of_point(self,x2,y2):
 
-        self.update_robot_map_values()
+    #     self.update_robot_map_values()
 
-        x1 = self.robot_map.x
-        y1 = self.robot_map.y
+    #     x1 = self.robot_map.x
+    #     y1 = self.robot_map.y
 
-        #random point along x axis of robot
-        x3 = x1 + 1
-        y3 = y1
+    #     #random point along x axis of robot
+    #     x3 = x1 + 1
+    #     y3 = y1
 
-        #calculate angle using 3 point method
-        d12 = math.sqrt((x2 - x1)**2 + (y2- y1)**2)
-        d23 = math.sqrt((x3 - x2)**2 + (y3- y2)**2)
-        d13 = math.sqrt((x3 - x1)**2 + (y3- y1)**2)
+    #     #calculate angle using 3 point method
+    #     d12 = math.sqrt((x2 - x1)**2 + (y2- y1)**2)
+    #     d23 = math.sqrt((x3 - x2)**2 + (y3- y2)**2)
+    #     d13 = math.sqrt((x3 - x1)**2 + (y3- y1)**2)
 
-        angle = math.acos((d12**2 + d13**2 - d23**2)/(2*d12*d13))
-        angle = angle *180/math.pi
+    #     angle = math.acos((d12**2 + d13**2 - d23**2)/(2*d12*d13))
+    #     angle = angle *180/math.pi
 
-        #check quadrant and adjust angle
-        if y2 - y1 < 0:
-            angle = 360 -angle 
+    #     #check quadrant and adjust angle
+    #     if y2 - y1 < 0:
+    #         angle = 360 -angle 
         
-        return angle
+    #     return angle
     
     def check_id_detection(self, target_id):
         global marker, id
@@ -719,9 +725,9 @@ class StateMachine():
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(drive.turn_to_90, self.state.sTurnTo90)
             self.assign_function_to_state(drive.look_7_8, self.state.sLook78)
-            self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
-            self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
-            self.assign_function_to_state(drive.turn_to_table_center, self.state.sTurnToTableCenter)
+            # self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
+            # self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
+            # self.assign_function_to_state(drive.turn_to_table_center, self.state.sTurnToTableCenter)
             self.assign_function_to_state(drive.Look_error, self.state.sLookError)
             #print current state and event
             print('\n table: state= ' + str(self.State) + ' event= ' + str(self.Event))
@@ -747,19 +753,19 @@ class StateMachine():
             self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTaskCompleted)
             self.state_transition(self.state.sLook78, self.event.eError, self.state.sLookError)
 
-            #sTurnToTarget
+            # #sTurnToTarget
 
-            self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
-            self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
+            # self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
+            # self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
 
-            #sMoveToTarget
-            self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sLookError)
-            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToTableCenter)
+            # #sMoveToTarget
+            # self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sLook78)
+            # self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sLookError)
+            # self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToTableCenter)
 
-            #sTurnToTableCenter
-            self.state_transition(self.state.sTurnToTableCenter, self.event.eMoving, self.state.sTurnToTableCenter)
-            self.state_transition(self.state.sTurnToTableCenter, self.event.eTargetReached, self.state.sTaskCompleted)
+            # #sTurnToTableCenter
+            # self.state_transition(self.state.sTurnToTableCenter, self.event.eMoving, self.state.sTurnToTableCenter)
+            # self.state_transition(self.state.sTurnToTableCenter, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -796,7 +802,7 @@ class DriveToTarget():
         if self.local_move_base_result== 0:
             #home position value
             angle = math.pi/2
-            x, y = robot.calculate_table_target_pos(0.65)
+            x, y = robot.calculate_table_target_pos(0.7)
             x = x + 0.05
             qw = math.cos(0.5*angle)
             qz = math.sin(0.5*angle)
@@ -870,52 +876,52 @@ class DriveToTarget():
         
            
 
-    def turn_to_target_pose(self):
+    # def turn_to_target_pose(self):
 
-        if sm.Event == sm.event.eTargetReached:
-            self.targetx, self.targety = robot.calculate_table_target_pos(0.7)
-            self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
+    #     if sm.Event == sm.event.eTargetReached:
+    #         self.targetx, self.targety = robot.calculate_table_target_pos(0.7)
+    #         self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
 
-        # assign the target_angle in the function calling this function
-        success = robot.turn_to_target(self.target_angle)
-        if success == True:
-            return sm.event.eTargetReached
-        else:
-            return sm.event.eMoving
+    #     # assign the target_angle in the function calling this function
+    #     success = robot.turn_to_target(self.target_angle)
+    #     if success == True:
+    #         return sm.event.eTargetReached
+    #     else:
+    #         return sm.event.eMoving
     
-    def move_to_target(self):
-        robot.update_robot_map_values()
+    # def move_to_target(self):
+    #     robot.update_robot_map_values()
 
-        #upper and lower limits
-        ul = 0.15
-        ll = 0.15
+    #     #upper and lower limits
+    #     ul = 0.15
+    #     ll = 0.15
         
-        #extreme limits
-        xl = 0.3
-        yl = 0.2
+    #     #extreme limits
+    #     xl = 0.3
+    #     yl = 0.2
 
-        if self.targetx + ul >  robot.robot_map.x > self.targetx - ll and self.targety + ul >  robot.robot_map.y > self.targety - ll:
-            return sm.event.eTargetReached
+    #     if self.targetx + ul >  robot.robot_map.x > self.targetx - ll and self.targety + ul >  robot.robot_map.y > self.targety - ll:
+    #         return sm.event.eTargetReached
        
-        elif self.targetx + xl < robot.robot_map.x or self.targetx - xl > robot.robot_map.x or self.targety + yl < robot.robot_map.y:
-            return sm.event.eError
+    #     elif self.targetx + xl < robot.robot_map.x or self.targetx - xl > robot.robot_map.x or self.targety + yl < robot.robot_map.y:
+    #         return sm.event.eError
         
-        else:
-            move.robot_forward(0.2)
-            return sm.event.eMoving
+    #     else:
+    #         move.robot_forward(0.2)
+    #         return sm.event.eMoving
 
 
-    def turn_to_table_center(self):
-        if sm.Event == sm.event.eTargetReached:
-            self.targetx, self.targety = robot.calculate_table_target_pos(0.0)
-            self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
+    # def turn_to_table_center(self):
+    #     if sm.Event == sm.event.eTargetReached:
+    #         self.targetx, self.targety = robot.calculate_table_target_pos(0.0)
+    #         self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
 
-        # assign the target_angle in the function calling this function
-        success = robot.turn_to_target(self.target_angle)
-        if success == True:
-            return sm.event.eTargetReached
-        else:
-            return sm.event.eMoving       
+    #     # assign the target_angle in the function calling this function
+    #     success = robot.turn_to_target(self.target_angle)
+    #     if success == True:
+    #         return sm.event.eTargetReached
+    #     else:
+    #         return sm.event.eMoving       
 
 
     def task_completed(self):

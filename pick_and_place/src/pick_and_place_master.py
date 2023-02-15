@@ -67,7 +67,7 @@ class CommunicationChannels():
         rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
         rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
         rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
-        rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb)
+        rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb) #used to know when the robot is moving and when it is successfully reached
 
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
@@ -611,7 +611,7 @@ class StateMachine():
             self.assign_function_to_state(pap.init, self.state.sInit)
             self.assign_function_to_state(pap.drive_to_table, self.state.sDriveToTable)
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
-            self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
+            # self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
             self.assign_function_to_state(pap.remap, self.state.sRemap)
             self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
             self.assign_function_to_state(pap.decide_marker, self.state.sDecideMarker)
@@ -631,10 +631,10 @@ class StateMachine():
             self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sDecideMarker)
             self.state_transition(self.state.sDriveToTable, self.event.eFailed, self.state.sRemap)
 
-            #sLook78
-            self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
-            self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sDecideMarker )
+            # #sLook78
+            # self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
+            # self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
+            # self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sDecideMarker )
 
             #sDecideMarker
             self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
@@ -693,32 +693,32 @@ class PickAndPlace():
         else:
             return sm.event.eTargetReached
     
-    def look_7_8(self):
-        global auto_marker_pose_update
-        auto_marker_pose_update = True
-        robot.check_id_detection(9)
-        robot.look_towards(self.look_x, self.look_y, self.look_z) 
-        if robot.id7_detected == True and robot.id8_detected == True:
-            auto_marker_pose_update = False   
-            return sm.event.eTargetReached
+    # def look_7_8(self):
+    #     global auto_marker_pose_update
+    #     auto_marker_pose_update = True
+    #     robot.check_id_detection(9)
+    #     robot.look_towards(self.look_x, self.look_y, self.look_z) 
+    #     if robot.id7_detected == True and robot.id8_detected == True:
+    #         auto_marker_pose_update = False   
+    #         return sm.event.eTargetReached
         
-        elif self.look_z < 0.2:
-            self.look_x = 1.0
-            self.look_y = 0.0
-            self.look_z = 0.8
-            return sm.event.eError
+    #     elif self.look_z < 0.2:
+    #         self.look_x = 1.0
+    #         self.look_y = 0.0
+    #         self.look_z = 0.8
+    #         return sm.event.eError
 
-        elif robot.id7_detected == False  and robot.id8_detected == False:
-            self.look_z -= 0.05
-            return sm.event.eMoving
+    #     elif robot.id7_detected == False  and robot.id8_detected == False:
+    #         self.look_z -= 0.05
+    #         return sm.event.eMoving
         
-        elif robot.id8_detected == True:
-            self.look_y -=0.05
-            return sm.event.eMoving
+    #     elif robot.id8_detected == True:
+    #         self.look_y -=0.05
+    #         return sm.event.eMoving
 
-        elif robot.id7_detected == True:
-            self.look_y +=0.05
-            return sm.event.eMoving
+    #     elif robot.id7_detected == True:
+    #         self.look_y +=0.05
+    #         return sm.event.eMoving
 
         
     def drive_to_bin(self):
@@ -774,16 +774,6 @@ class PickAndPlace():
             sleep(0.5)
         cb.move_base_result = 0
 
-        angle = 90
-        qw = math.cos(0.5*angle)
-        qz = math.sin(0.5*angle)
-
-        #move to home position
-        print('turning 90 degrees')
-        robot.move_base_client(x,y,qz,qw) 
-        while cb.move_base_result  != 3:
-            sleep(0.5)
-        cb.move_base_result = 0
 
         if sm.previous_state == sm.state.sDrop:
             if sm.Event == sm.event.eTargetReached:
@@ -819,7 +809,7 @@ class PickAndPlace():
                 marker_base  = robot.update_marker_base_value(robot.markers_pose[current_id])
                 x = marker_base.x
                 y = marker_base.y
-                diag = math.sqrt(x**2 + 7*y**2)
+                diag = math.sqrt(x**2 + 7*y**2) 
                 print('\n id= ' + str(current_id) + ' x= ' + str(x) + ' y= ' + str(y) + ' diag= ' + str(diag))
                 if diag < min_diag:
                     min_diag =  diag
