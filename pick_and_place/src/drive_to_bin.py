@@ -392,7 +392,6 @@ class RobotFunctions():
             
         else:
             self.bin_angle = self.can_bin_angle
-            dist = dist + 0.15
 
         target_x = self.markers_pose[cb.target_bin].x -  dist*math.cos(self.bin_angle)
         target_y = self.markers_pose[cb.target_bin].y -  dist*math.sin(self.bin_angle)
