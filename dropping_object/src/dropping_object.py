@@ -522,7 +522,7 @@ class DropObject():
         #robot.marker_map_values()
             #
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
-        x = robot.markers_pose[cb.target_id].x - 0.1
+        x = robot.markers_pose[cb.target_id].x - 0.2
         y = robot.markers_pose[cb.target_id].y
         z = robot.markers_pose[cb.target_id].z + 0.3
         
