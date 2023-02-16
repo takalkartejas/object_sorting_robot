@@ -779,6 +779,18 @@ class PickAndPlace():
             if sm.Event == sm.event.eTargetReached:
                 return sm.event.eDriveToTable
             else:
+                if self.bin_goal == 6:
+                    angle = 0
+                    qw = math.cos(0.5*angle)
+                    qz = math.sin(0.5*angle)
+                    x = 0.119
+                    y = -2.024
+                    #move to home position
+                    print('going to marker 6 prepose')
+                    robot.move_base_client(x,y,qz,qw) 
+                    while cb.move_base_result  != 3:
+                        sleep(0.5)
+                    cb.move_base_result = 0
                 return sm.event.eDriveToBin
 
         elif sm.previous_state == sm.state.sGrasp:
@@ -786,6 +798,18 @@ class PickAndPlace():
             if sm.Event == sm.event.eFailed:
                 return sm.event.eDriveToTable
             else:
+                if self.bin_goal == 6:
+                    angle = 0
+                    qw = math.cos(0.5*angle)
+                    qz = math.sin(0.5*angle)
+                    x = 0.119
+                    y = -2.024
+                    #move to home position
+                    print('going to marker 6 prepose')
+                    robot.move_base_client(x,y,qz,qw) 
+                    while cb.move_base_result  != 3:
+                        sleep(0.5)
+                    cb.move_base_result = 0
                 return sm.event.eDriveToBin
             
         elif sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker:
@@ -795,6 +819,18 @@ class PickAndPlace():
             if sm.Event == sm.event.eFailed:
                 return sm.event.eDriveToTable
             else:
+                if self.bin_goal == 6:
+                    angle = 0
+                    qw = math.cos(0.5*angle)
+                    qz = math.sin(0.5*angle)
+                    x = 0.119
+                    y = -2.024
+                    #move to home position
+                    print('going to marker 6 prepose')
+                    robot.move_base_client(x,y,qz,qw) 
+                    while cb.move_base_result  != 3:
+                        sleep(0.5)
+                    cb.move_base_result = 0
                 return sm.event.eDriveToBin 
 
 
