@@ -85,7 +85,6 @@ class CommunicationChannels():
 
 
 ''' ......................................robot movement related functions..........................'''
-        
 class RobotMovement(object):
     def __init__(self):
         global vel
@@ -129,8 +128,8 @@ class RobotMovement(object):
     
 
 
-'''................................. callback related functions........................................'''
 
+'''................................. callback related functions........................................'''
 class CallBack():
     def __init__(self):
         global marker
@@ -651,7 +650,6 @@ class LaserModel(object):
 
 
 '''............................................ state machine ...................................................'''
-
 class StateMachine():
     def __init__(self):
         
