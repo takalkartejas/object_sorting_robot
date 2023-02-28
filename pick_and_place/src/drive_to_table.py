@@ -33,26 +33,22 @@ from tf2_ros import TransformStamped
 import tf2_geometry_msgs
 
 
-'''initialize all golbal variables here'''
+'''********** golbal variables *********'''
+
 #  marker should contain all data of ar_marker_pose topic
 marker = 0
 # to publish to cmd_vel
 vel = Twist()
 
-#all data from amcl_pose topic
+#robot_pose stores data from amcl_pose topic
 robot_pose = PoseWithCovarianceStamped()
 
-# angle from marker_angle
-angle = 2000
-
-#A flag to start and stop updating marker_pose values continously by the callback
+#A flag to start or stop updating marker_pose values automatically using the callback
 auto_marker_pose_update = False
-
-
-
 
 global scan
 scan = LaserScan()
+
 
 class CommunicationChannels():
 
@@ -939,7 +935,7 @@ class DriveToTarget():
 
 if __name__ == '__main__':
     
-    #objects of all classes are global for everyone to access
+    #objects of all classes are made global 
     cb = CallBack() 
     sm = StateMachine()  
     robot = RobotFunctions()
@@ -948,13 +944,11 @@ if __name__ == '__main__':
     move = RobotMovement()
 
     '''rospy related content'''
-    rospy.init_node('dtive_to_table')  
+
+    rospy.init_node('drive_to_table')  
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
     comm.InitAllActionServers()
-    
-    # goal_point_head = PointHeadActionGoal()
-    
 
     rospy.spin()
