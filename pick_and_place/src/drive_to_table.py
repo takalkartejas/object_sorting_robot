@@ -50,6 +50,8 @@ global scan
 scan = LaserScan()
 
 
+
+''' ............................funtions related to all communication protocols.......................'''
 class CommunicationChannels():
 
     def __init__(self):
@@ -79,7 +81,10 @@ class CommunicationChannels():
         self.table_result = PickPlaceResult()
         print('started driveToTableServer')
 
-''' ....................................this class handles all robot movement related functions.......................'''
+
+
+
+''' ......................................robot movement related functions..........................'''
         
 class RobotMovement(object):
     def __init__(self):
@@ -122,12 +127,9 @@ class RobotMovement(object):
         print('turning right')
         comm.pub.publish(vel)
     
-      
 
 
-
-
-'''................................. callback related functions....................................'''
+'''................................. callback related functions........................................'''
 
 class CallBack():
     def __init__(self):
@@ -173,7 +175,10 @@ class CallBack():
             comm.table_action_server.set_aborted(comm.table_feedback)            
         
 
-'''................................. this class handles all robot related functions ............................'''
+
+
+'''................................. this class handles robot related functions ............................'''
+# None of these functions are states, these funtions are called by the states in the fsm to achieve the desired task
 class RobotFunctions():
     def __init__(self):
         global marker
@@ -557,7 +562,9 @@ class RobotFunctions():
             return False
 
 
-'''................................. this class handles all laser related functions ............................'''
+
+
+'''................................. this class handles all lidar data related functions ............................'''
 class LaserModel(object):
 
     def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
@@ -642,8 +649,8 @@ class LaserModel(object):
         
 
 
-'''................................. state machine ....................................'''
 
+'''............................................ state machine ...................................................'''
 
 class StateMachine():
     def __init__(self):
@@ -770,7 +777,8 @@ class StateMachine():
             sleep(0.1)
 
 
-
+'''............................................ Drive to target ...................................................'''
+# these funtions are assigned to the states in FSM, the naming of the states and the corresponding funtions are same
 class DriveToTarget():
     def __init__(self):
         global vel
