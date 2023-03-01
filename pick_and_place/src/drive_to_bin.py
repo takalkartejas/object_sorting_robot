@@ -1,4 +1,13 @@
 #!/usr/bin/env python
+
+'''
+Things to note:- 
+1. master refers to pick_and_place_master.py in the comments
+2. comments are made above or inline of the relavant code
+
+
+'''
+
 import math
 from time import sleep
 import numpy as np
@@ -53,6 +62,7 @@ auto_marker_pose_update = False
 global scan
 scan = LaserScan()
 
+''' ............................funtions related to all communication protocols.......................'''
 class CommunicationChannels():
 
     def __init__(self):
@@ -82,7 +92,9 @@ class CommunicationChannels():
         self.bin_result = PickPlaceResult()
         print('started driveToBinServer')
 
+
 '''................................. this class handles all robot related functions ............................'''
+# None of these functions are states, these funtions are called by the states in the fsm to achieve the desired task
 class RobotFunctions():
     def __init__(self):
         global marker
@@ -480,7 +492,7 @@ class RobotFunctions():
 
 
 
-'''................................. this class handles all laser related functions ............................'''
+'''.......................... this class handles all lidar data related functions .......................'''
 class LaserModel(object):
 
     def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
@@ -564,8 +576,8 @@ class LaserModel(object):
     #     #-45 position
         
 
-''' ....................................this class handles all robot movement related functions.......................'''
-        
+
+''' ......................................robot movement related functions..............................'''
 class RobotMovement(object):
     def __init__(self):
         global vel
@@ -609,11 +621,7 @@ class RobotMovement(object):
     
       
 
-
-
-
-'''................................. callback related functions....................................'''
-
+'''................................... callback related functions.......................................'''
 class CallBack():
     def __init__(self):
         global marker, sm
@@ -662,10 +670,7 @@ class CallBack():
             comm.bin_action_server.set_aborted(comm.table_feedback)            
         
 
-
-'''................................. state machine ....................................'''
-
-
+'''......................................... state machine .............................................'''
 class StateMachine():
     def __init__(self):
         
@@ -786,7 +791,7 @@ class StateMachine():
             sleep(1)
 
 
-
+# these funtions are assigned to the states in FSM, the naming of the states and the corresponding funtions are same
 class DriveToTarget():
     def __init__(self):
         global vel
@@ -797,7 +802,6 @@ class DriveToTarget():
         self.look_y =0.0
         self.look_z =1.0
         
-    
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
         robot.hard_code_marker_positions()
@@ -842,7 +846,6 @@ class DriveToTarget():
         else:
             return sm.event.eMoving
         
-
     def look_to_marker(self):
         robot.update_all_markers()
         robot.check_id_detection(cb.target_bin)
@@ -860,8 +863,6 @@ class DriveToTarget():
             self.look_z -= 0.05
             return sm.event.eMoving
         
-        
-           
 
     def turn_to_marker(self):
 
@@ -881,9 +882,7 @@ class DriveToTarget():
                 return sm.event.eMoveToMarker
             else:
                 return sm.event.eTargetReached
-        
-            
-    
+             
     def move_to_target(self):
         robot.update_robot_map_values()
 
@@ -895,8 +894,6 @@ class DriveToTarget():
             return sm.event.eMoving
         else:
             return sm.event.eTargetReached
-
-
 
     def task_completed(self):
         sm.state_machine_run = False
