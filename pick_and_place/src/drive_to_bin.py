@@ -909,21 +909,22 @@ class DriveToTarget():
 
 if __name__ == '__main__':
     
-    #objects of all classes are global for everyone to access
+    #objects of all classes are made global
     cb = CallBack() 
     sm = StateMachine()  
     robot = RobotFunctions()
     comm = CommunicationChannels()
     drive = DriveToTarget()
     move = RobotMovement()
-    rospy.init_node('dtive_to_target')
+
     '''rospy related content'''
+    rospy.init_node('drive_to_bin')
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
     comm.InitAllActionServers()
-    
-    
-    # goal_point_head = PointHeadActionGoal()
+
+    # note that the action server is also initialized in the rospy related content ...
+    # the server will handle the further process   
     
     rospy.spin()
