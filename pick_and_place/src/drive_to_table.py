@@ -425,6 +425,7 @@ class RobotFunctions():
         self.robot_map.z =intermidiate_robot.pose.position.z
         self.robot_map.qz = intermidiate_robot.pose.orientation.z
         self.robot_map.qw = intermidiate_robot.pose.orientation.w
+        
     ''' _____________ non update related functions _________________'''
 
 

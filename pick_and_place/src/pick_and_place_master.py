@@ -254,10 +254,10 @@ class RobotMovement(object):
 '''................................. this class handles all robot related functions ............................'''
 # None of these functions are states themselves, these funtions are called by the states to achieve the desired task
 class RobotFunctions():
+
     def __init__(self):
-        global marker
 
-
+        #define a datatype to store the postion and orientation 
         class pose():
                 x = 0
                 y = 0
@@ -266,44 +266,45 @@ class RobotFunctions():
                 qy = 0
                 qz = 0
                 qw = 0
-        # a_b = position of a wrt b
-        self.marker_map = pose()
-        self.marker_base = pose()
-        self.robot_map = pose()
-        self.robot_marker = pose()
 
-        '''self.update_all_markers self.print_markers'''
+        # a_b = position of 'a' wrt 'b'
+        self.robot_map = pose()
+
         #use this array to store all positions of markers
         self.markers_pose = [None]*20
-        #this needs to be done so that every element of array has a seperate address
-        # if other object of pose() is passed to an element its adress gets passed ..
-        # causing same adresses and same vales of different elements
+
+        # this needs to be done so that every element of array has a seperate address
+        # if other object of class pose() is passed to an element its adress gets passed ..
+        # causing same adresses and same values of different elements
         for i in range(0,20):
             self.markers_pose[i] = pose()
 
-        '''update robot map values'''
         # for transforming robot frame into map frame to get robot location
-        self.robot_robot = PoseWithCovarianceStamped().pose 
-
+        self.robot_robot = PoseWithCovarianceStamped().pose  # used by update_robot_map_values_slow()
 
     ''' _____________ update related functions _________________'''
 
     def update_all_markers(self):
+        #markers_pose contains position data of all markers, data is arranged in the array as per the id numbers
         global marker
-        marker1 = marker  
-        if marker1 != 0:
-            for i in range(np.size(marker1.markers)):    
-                    id = marker1.markers[i].id 
-                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
-                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
-                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
-                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
-                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
-                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
-                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
-         
-    def update_marker_base_value(self, marker_pos):
 
+        # the callback function may update the global variable marker while the for loop is running causing issues
+        # to avoid this create a local variable of marker first 
+        local_marker = marker  
+        if local_marker != 0:
+            for i in range(np.size(local_marker.markers)):    
+                    id = local_marker.markers[i].id 
+                    self.markers_pose[id].x = local_marker.markers[i].pose.pose.position.x
+                    self.markers_pose[id].y = local_marker.markers[i].pose.pose.position.y
+                    self.markers_pose[id].z = local_marker.markers[i].pose.pose.position.z
+                    self.markers_pose[id].qx = local_marker.markers[i].pose.pose.orientation.x             
+                    self.markers_pose[id].qy = local_marker.markers[i].pose.pose.orientation.y
+                    self.markers_pose[id].qz = local_marker.markers[i].pose.pose.orientation.z
+                    self.markers_pose[id].qw = local_marker.markers[i].pose.pose.orientation.w              
+         
+    # this function takes marker_pose in map frame as an input arg and returns the pose in base_footprint     
+    def update_marker_base_value(self, marker_pos):
+    
         obj_pose = PoseStamped()
         obj_pose.pose.position.x    = marker_pos.x 
         obj_pose.pose.position.y    = marker_pos.y 
@@ -347,8 +348,8 @@ class RobotFunctions():
             marker_pos.qw = obj_pose.pose.orientation.w
 
             return(marker_pos)
-            
 
+    #this funtion uses amcl_pose to get the robot position            
     def update_robot_map_values(self):
         global robot_pose
         self.robot_map.x = robot_pose.pose.pose.position.x
@@ -362,12 +363,17 @@ class RobotFunctions():
 
 
     def calculate_robot_angle(self):
-        self.update_robot_map_values()
+
+        #this function will update the self.robot_map variable
+        self.update_robot_map_values_slow() 
+
         #euler angle formula for ez
         self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
         self.robot_map_angle = math.degrees(self.robot_map_angle)
-        # we get angles from -90 to +90
+
+        # we get angles from -90 to +90 after converting to degrees
         # we need to check in which quadrant the angle lies to give it a value between 0 to 360
+
         # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
         if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
             self.robot_map_angle = self.robot_map_angle
@@ -383,7 +389,8 @@ class RobotFunctions():
         # 4th quadrant = else ; actual range = 270 to 360
         else: 
             self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
-                    
+                   
+    # this funtion takes the target pose of as arguments and calls the move_base_action_servet to move to goal                
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
         global comm
         Goal = MoveBaseGoal()
@@ -394,10 +401,12 @@ class RobotFunctions():
         Goal.target_pose.pose.orientation.w = goal_qw
         comm.move_base_action_client.send_goal(Goal, feedback_cb = cb.move_base_action_callback)       
         comm.move_base_action_client.wait_for_server()
-        # comm.move_base_action_client.wait_for_result()
+        
         self.state_result = comm.move_base_action_client.get_result()
 
-    def look_towards(self,x,y,z):
+    # this funtion takes the co-ordinates of the target point and look towards it
+    # the time argument is passes to control the speed of head movement to avoid sudden movements
+    def look_towards(self,x,y,z,time):
         global comm
         goal_point_head = PointHeadActionGoal()
         goal_point_head.goal.target.point.x = x
@@ -405,10 +414,11 @@ class RobotFunctions():
         goal_point_head.goal.target.point.z = z
         goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        goal_point_head.goal.min_duration=rospy.Duration(time)
         comm.pub_point_head.publish(goal_point_head) 
-        rospy.sleep(0.1)
-        comm.pub_point_head.publish(goal_point_head)
 
+    # this funtion is used to print data of the marker whose id is passed
+    # if data is not found it prints none
     def print_marker(self, id):
         # id=2000 indicates print them all
         if id == 2000:
@@ -443,6 +453,10 @@ class RobotFunctions():
                         + str(qw))
                     else:
                         print('None')
+
+
+    #this function checks if a marker is visble to the robot
+    # the markers 7 and 8 are checked by default no need to pass them as target_id
     def check_id_detection(self, target_id):
         global marker, id
         marker1 = marker  
@@ -450,18 +464,18 @@ class RobotFunctions():
         self.id8_detected = False
         self.target_id_detected = False       
         if marker1 != 0:
-            for i in range(np.size(marker.markers)):    
-                id = marker1.markers[i].id 
-                if id == 7:
-                    self.id7_detected = True
-                elif id == 8:
-                    self.id8_detected = True
-                elif id == target_id:
-                    self.target_id_detected = True
+            for i in range(np.size(marker1.markers)):    
+                    id = marker1.markers[i].id 
+                    if id == 7:
+                        self.id7_detected = True
+                    elif id == 8:
+                        self.id8_detected = True
+                    elif id == target_id:
+                        self.target_id_detected = True
 
     def hard_code_marker_positions(self):
 
-        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        '''angles are not hard coded into marker_pose variable because we are not going to use quaternion angles'''
         #right marker of pick table
         self.markers_pose[7].x = 2.1922
         self.markers_pose[7].y = -0.7927
@@ -487,7 +501,7 @@ class RobotFunctions():
         self.can_bin_angle = 215*math.pi/180
 
     def hard_code_marker_positions_simulation(self):
-        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        '''angles are not hard coded into marker_pose variable because we are not going to use quaternion angles'''
         #right marker of pick table
         self.markers_pose[7].x = 0.1923
         self.markers_pose[7].y = 1.207
@@ -512,6 +526,7 @@ class RobotFunctions():
         self.markers_pose[6].z = 0.775
         self.can_bin_angle = 225*math.pi/180
 
+    # calulate the postion of the robot to stand at the given distance infront of table
     def calculate_table_target_pos(self, dist):
         
         self.update_all_markers()
@@ -521,8 +536,7 @@ class RobotFunctions():
         # y 0.7 meter ahead of the table 
         table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - dist
         print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
-        return table_target_x, table_target_y    
-
+        return table_target_x, table_target_y
 
 '''................................. state machine ....................................'''
 
@@ -534,6 +548,7 @@ class StateMachine():
 
         self.State = self.state.sInit
         self.Event = self.event.eNone
+        self.previous_state = self.state.sInit
 
         #flags to ensure that the assignment or trasition occurs only ones per loop
         '''self.assign_function_to_state self.state_transition '''
@@ -544,23 +559,27 @@ class StateMachine():
         '''state_machine'''
         self.TimeSliceCounter = 0
 
-        self.previous_state = self.state.sInit
 
 
 
 
+    # This function calls the respective function of a state
+    # for eg. if sInit state is active it calles init() function
+    # every function returns an event 
+    # self.assign flag is set to false which will prevent it from calling multiple functions in a single loop
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
             self.Event = function()
             self.assign =False
 
 
-
+    # next state will be selected by using previous state and event
     def state_transition(self,PrevState, event, NextState):
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
-            #it is important to know previous state when a state can be called by different states
+            # it is important to know previous state in a situation where a ...
+            # single state can be called by different states
             if PrevState != NextState:
                 self.previous_state = PrevState   
 
