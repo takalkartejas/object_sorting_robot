@@ -229,13 +229,10 @@ class LaserModel(object):
         if self.scan_data and pos_max:
             for i in range(pos_min, pos_max):
                 # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.4:
+                if self.scan_data[i] < 0.5:
                     obstacle = True
             return obstacle
- 
-    # def check_obstacle(self):
-    #     #-45 position
-        
+
 
 
 ''' ......................................robot movement related functions..............................'''
