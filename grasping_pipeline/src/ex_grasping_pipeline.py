@@ -1,4 +1,11 @@
 #!/usr/bin/env python
+
+'''
+Things to note:- 
+1. master refers to pick_and_place_master.py in the comments
+2. comments are made above or inline of the relavant code
+'''
+
 import rospy
 import actionlib
 import numpy as np
@@ -269,11 +276,14 @@ class marker_details():
 
 if __name__ == '__main__':
 
+    #objects of all classes are made global 
     comm = CommunicationChannels()
     cb   = callback()
     pross = ProcessData()
-    print('here')
+    
+
     rospy.init_node('ex_grasping_pipeline')
+
     comm.InitAllActionClients()
     comm.InitAllPublishers()
     comm.InitAllSubcribers()

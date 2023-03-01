@@ -862,8 +862,6 @@ if __name__ == '__main__':
     comm.InitAllActionClients()
     rospy.init_node('pick_and_place')
     
-    # note that the action server is also initialized in the rospy related content ...
-    # the server will handle the further process
-    
+    # state machine is directly called by main
     sm.state_machine()
     rospy.spin()
