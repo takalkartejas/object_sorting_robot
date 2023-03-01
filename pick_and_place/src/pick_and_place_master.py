@@ -204,10 +204,7 @@ class LaserModel(object):
                     obstacle = True
             return obstacle
  
-    # def check_obstacle(self):
-    #     #-45 position
         
-
 ''' ....................................this class handles all robot movement related functions.......................'''
         
 class RobotMovement(object):
