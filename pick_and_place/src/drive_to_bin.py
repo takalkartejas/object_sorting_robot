@@ -96,15 +96,13 @@ class CommunicationChannels():
 '''................................... callback related functions.......................................'''
 class CallBack():
     def __init__(self):
-        global marker, sm
+        global marker
+
+        # the result comes from /move_base/result topic
         self.move_base_result = 0
         self.target_bin = 0
-
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
-    def actioncallback(self, values):
+    
+    def move_base_action_callback(self, values):
         global ResetTSC
         robot_moving_counter = 0
         ResetTSC = True
@@ -118,6 +116,8 @@ class CallBack():
     def ar_pose_marker_callback(self, msg):
         global marker, look, auto_marker_pose_update
         marker = msg
+        #if auto update flag is true then this callback will automatically ...
+        #update the positions of markers in the robot.markers_pose variable
         if auto_marker_pose_update == True:
             robot.update_all_markers()
         
@@ -125,16 +125,26 @@ class CallBack():
         global scan
         scan = msg
 
+    # callback for move_base/result
     def move_base_cb(self, msg):
         self.move_base_result = msg.status.status
 
+    # /driveToBinServer callback, this callback will recieve data from client i.e. pick_and_place_master
     def drive_cb(self, msg):
+        # the expected input is either 5 or 6, as in table marker ids
         if 4 < msg.target_id < 7:
             self.target_bin = msg.target_id
+            # the while loop inside the state machine runs when the flag is true ..
+            # the loop will stop otherwise
             sm.state_machine_run = True
             sm.state_machine()
+            # after the test machine completes its execution the result will be a string either 'failed' or 'success'
+            # the set_succeeded function alows us to send this reult back to the client
             comm.bin_result.final_state = 'success'
             comm.bin_action_server.set_succeeded(comm.bin_result)
+
+        # master will always send 5 and 6 number while calling action server so else condition will not arise
+        # else condition is used for human errors when the action server is directly called trough terminal    
         else:
             print('id out of range')
             comm.bin_feedback.current_state = 'id out of range'
@@ -443,7 +453,7 @@ class RobotFunctions():
         Goal.target_pose.pose.position.y = goal_y
         Goal.target_pose.pose.orientation.z = goal_qz
         Goal.target_pose.pose.orientation.w = goal_qw
-        comm.move_base_action_client.send_goal(Goal, feedback_cb = cb.actioncallback)       
+        comm.move_base_action_client.send_goal(Goal, feedback_cb = cb.move_base_action_callback)       
         comm.move_base_action_client.wait_for_server()
         # comm.move_base_action_client.wait_for_result()
         self.state_result = comm.move_base_action_client.get_result()

@@ -116,7 +116,6 @@ class CallBack():
         marker = msg
         #if auto update flag is true then this callback will automatically ...
         #update the positions of markers in the robot.markers_pose variable
-        
         if auto_marker_pose_update == True:
             robot.update_all_markers()
         
