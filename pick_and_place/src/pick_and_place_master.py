@@ -218,10 +218,11 @@ class RobotMovement(object):
         laser.set_angle_inc(scan.angle_increment)
         self.obstacle = laser.check_obstacle()
 
-    def robot_forward(self):
+    def robot_forward(self, x):
+        #check obstacle within the range of plus minus 30 degrees and 0.7m
         self.check_obstacle()
         if self.obstacle == False:
-            vel.linear.x = 0.2
+            vel.linear.x = x
             vel.angular.z =0
             print('moving forward')
             comm.pub.publish(vel)
@@ -242,27 +243,16 @@ class RobotMovement(object):
         # print('turning left')
         comm.pub.publish(vel)
 
-    def robot_turn_left_fast(self):
-        vel.angular.z = 0.8
-        vel.linear.x = 0
-        print('turning left fast')
-        comm.pub.publish(vel)
-
-    def robot_turn_right(self):
-        vel.angular.z = -0.2
+    def robot_turn_right(self, z):
+        vel.angular.z = -z
         vel.linear.x =0
         print('turning right')
         comm.pub.publish(vel)
-    
-    def robot_turn_right_fast(self):
-        vel.angular.z = -0.6
-        vel.linear.x =0
-        print('turning right fast')
-        comm.pub.publish(vel)       
 
 
 
 '''................................. this class handles all robot related functions ............................'''
+# None of these functions are states themselves, these funtions are called by the states to achieve the desired task
 class RobotFunctions():
     def __init__(self):
         global marker
