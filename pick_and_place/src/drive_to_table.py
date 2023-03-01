@@ -683,7 +683,7 @@ class StateMachine():
         self.Event = self.event.eNone
         self.previous_state = self.state.sInit
 
-        #flags to ensure that the assignment or trasition occurs only ones per loop
+        #flags to ensure that the assignment and trasition occurs only ones per loop
         '''self.assign_function_to_state self.state_transition '''
         self.assign = True
         self.transit = True     
@@ -694,18 +694,23 @@ class StateMachine():
 
         self.state_machine_run = True
 
-
+    # This function calls the respective function of a state
+    # for eg. if sInit state is active it calles init() function
+    # every function returns an event 
+    # self.assign flag is set to false which will prevent it from calling multiple functions in a single loop
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
             self.Event = function()
             self.assign =False
 
+    # next state will be selected by using previous state and event
     def state_transition(self,PrevState, event, NextState):
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
 
-            #it is important to know previous state when a state can be called by different states
+            # it is important to know previous state in a situation where a ...
+            # single state can be called by different states
             if PrevState != NextState:
                 self.previous_state = PrevState            
 
@@ -720,7 +725,7 @@ class StateMachine():
 
     class state(Enum):
         sInit = 0
-        sGoToHome = 1
+        sGoToTable = 1
         sTurnTo90 = 2
         sTaskCompleted = 3
         sLook78 = 4
@@ -734,36 +739,33 @@ class StateMachine():
         while self.state_machine_run:
             self.TimeSliceCounter += 1
 
-            #connect funtions and states here
-            
-            #the assign flag will be set to false once any one assign statement has been executed ...
-            # to avoid repition of assignment in one loop
+            # the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop. 
+            # Same for transit flag - to avoid multiple transitions
             self.assign = True
             self.transit = True
         
-            '''assign_function_to_state(funtion, state)'''
+            '''******** assign_function_to_state(function, state) ********'''
             self.assign_function_to_state(drive.sInit, self.state.sInit)
-            self.assign_function_to_state(drive.go_to_home, self.state.sGoToHome)
+            self.assign_function_to_state(drive.go_to_table, self.state.sGoToTable)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(drive.turn_to_90, self.state.sTurnTo90)
             self.assign_function_to_state(drive.look_7_8, self.state.sLook78)
-            # self.assign_function_to_state(drive.turn_to_target_pose, self.state.sTurnToTarget)
-            # self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
-            # self.assign_function_to_state(drive.turn_to_table_center, self.state.sTurnToTableCenter)
             self.assign_function_to_state(drive.Look_error, self.state.sLookError)
-            #print current state and event
+
+            # print current state and event
+            # the print statement should mention the node name in short form at the beginning 
             print('\n table: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
-            #define state transitions here
-            '''state_transition(self,PrevState, event, NextState):'''
+            '''******* state_transition(self,PrevState, event, NextState) *******'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToHome)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToTable)
 
-            #sGoToHome
-            self.state_transition(self.state.sGoToHome, self.event.eNone, self.state.sGoToHome)
-            self.state_transition(self.state.sGoToHome, self.event.eMoving, self.state.sGoToHome)
-            self.state_transition(self.state.sGoToHome, self.event.eTargetReached, self.state.sTurnTo90)
+            #sGoToTable
+            self.state_transition(self.state.sGoToTable, self.event.eNone, self.state.sGoToTable)
+            self.state_transition(self.state.sGoToTable, self.event.eMoving, self.state.sGoToTable)
+            self.state_transition(self.state.sGoToTable, self.event.eTargetReached, self.state.sTurnTo90)
 
             #sTurnTo90
             self.state_transition(self.state.sTurnTo90, self.event.eMoving, self.state.sTurnTo90)
@@ -775,26 +777,11 @@ class StateMachine():
             self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTaskCompleted)
             self.state_transition(self.state.sLook78, self.event.eError, self.state.sLookError)
 
-            # #sTurnToTarget
-
-            # self.state_transition(self.state.sTurnToTarget, self.event.eMoving, self.state.sTurnToTarget)
-            # self.state_transition(self.state.sTurnToTarget, self.event.eTargetReached, self.state.sMoveToTarget)
-
-            # #sMoveToTarget
-            # self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sLook78)
-            # self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sLookError)
-            # self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToTableCenter)
-
-            # #sTurnToTableCenter
-            # self.state_transition(self.state.sTurnToTableCenter, self.event.eMoving, self.state.sTurnToTableCenter)
-            # self.state_transition(self.state.sTurnToTableCenter, self.event.eTargetReached, self.state.sTaskCompleted)
-
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sLookError
             self.state_transition(self.state.sLookError, self.event.eTargetReached, self.state.sLookError)
-
 
             sleep(0.1)
 
@@ -821,7 +808,7 @@ class DriveToTarget():
         self.look_concern = 0
         return sm.event.eTargetReached
     
-    def go_to_home(self):
+    def go_to_table(self):
         
         if self.local_move_base_result== 0:
             #home position value
