@@ -1,50 +1,61 @@
 #!/usr/bin/env python
+
+'''
+Things to note:- 
+1. master refers to pick_and_place_master.py in the comments
+2. comments are made above or inline of the relavant code
+
+'''
+
 import rospy
 import actionlib
 import numpy as np
-# from std_srvs import in
-from moveit_commander import RobotCommander, PlanningSceneInterface
-from geometry_msgs.msg import PoseStamped
 from time import sleep
+import actionlib
+
+
+#move_it related Functions
+from moveit_commander import RobotCommander, PlanningSceneInterface
+
+#to enumarate states and events in FSM
 from enum import Enum
-from tf.transformations import euler_from_quaternion, quaternion_from_euler
 
-from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceResult, PickPlaceFeedback #grasp_server
+'''********** messages *********'''
 
-
-'''********** message *********'''
-
-#subscriber
+#subscribers
 from ar_track_alvar_msgs.msg import AlvarMarkers #ar_pose_marker
 from actionlib_msgs.msg import GoalStatusArray #move_group/status
+from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
 
-#publisher
-
-from control_msgs.msg import PointHeadActionGoal
-#action server
-
-#used to send grasping pipline goal in array form
+#publishers
 from geometry_msgs.msg import PoseStamped, Point32
 from std_msgs.msg import String
 
+#action server
+from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceResult, PickPlaceFeedback #use of same grasp_server
+
+#action_clients
+from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+from moveit_msgs.msg import MoveItErrorCodes
+from control_msgs.msg import PointHeadActionGoal
+from play_motion_msgs.msg import PlayMotionAction, PlayMotionGoal
 
 # transformation messages
 import tf
 from tf2_ros import TransformStamped
+from tf.transformations import euler_from_quaternion, quaternion_from_euler
 import tf2_geometry_msgs
 
-from geometry_msgs.msg import PoseWithCovarianceStamped  #messege for cmd_vel topic
-from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
-from moveit_msgs.msg import MoveItErrorCodes
-
-import actionlib
-from play_motion_msgs.msg import PlayMotionAction, PlayMotionGoal
-
+#for converting from map to base_footprint
+from geometry_msgs.msg import PoseStamped
 
 
 '''**************** global variables ***************'''
 feedback_flag = False
 marker = AlvarMarkers()
+
+
+''' ............................funtions related to all communication protocols.......................'''
 
 class CommunicationChannels():
 
@@ -55,12 +66,7 @@ class CommunicationChannels():
     def InitAllSubcribers(self):
         global cb
         rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
-        rospy.Subscriber('/move_group/status', GoalStatusArray, cb.moveit_callback)
-
-        #self.a = rospy.Subscriber("/rosout", String, rospy.INFO)
-
-        
-
+        rospy.Subscriber('/move_group/status', GoalStatusArray, cb.moveit_callback)  #used to know the status of moveit 
 
     def InitAllActionServers(self):
         global cb
@@ -75,21 +81,16 @@ class CommunicationChannels():
         self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=10)
 
 
-    
-   
-
+'''................................... callback related functions.......................................'''
 
 class callback():
 
     def __init__(self):
-        self.id = 2000
-        self.auto_marker_pose_update= False
+        self.id = 2000   #Random ID
     
     def ar_pose_marker_callback(self, msg):
         global marker 
         marker = msg
-        if self.auto_marker_pose_update == True:
-            robot.update_all_markers()
 
     def feedback_callback(self, feedback):
         global feedback_flag
@@ -104,15 +105,14 @@ class callback():
             self.Event = sm.event.eNone
             sm.state_machine_run = True
             sm.state_machine()
-            comm.drop_action_server.set_succeeded(comm.drop_result)
-            
-            
+            comm.drop_action_server.set_succeeded(comm.drop_result)    
          
         else:
             print('id out of range')
             comm.drop_feedback.current_state = 'id out of range'
             comm.drop_action_server.set_aborted(True)
 
+    #callback function for moveit status
     def moveit_callback(self,msg):
         if np.size(msg.status_list) !=0:
             last_value =  np.size(msg.status_list) -1
@@ -120,18 +120,10 @@ class callback():
         
 
         
-class ProcessData():
-
-    def __init__(self):
-        global marker
+'''................................. robot related funcions ....................................'''
 
 
-    
-
-        
-
-'''................................. state machine ....................................'''
-
+#This class consists of all common Robot related functions
 
 class RobotFunctions():
     def __init__(self):
@@ -425,8 +417,7 @@ class RobotFunctions():
                     else:
                         print('None')
 
-
-
+''' ......................................Functions related to Dropping.............................'''
 
 class DropObject():
 
@@ -436,34 +427,21 @@ class DropObject():
         self.arm = self.robot.get_group('arm_torso')
         self.gripper = self.robot.get_group('gripper')
         
-        
-        
-
-
-    def init(self):
+    #Initializes the state machine by setting the default position of the robot head
+    def init(self):                     
         global marker, robot, cb
-
         self.look_z = 0.8
         self.look_x = 1
         self.look_y = 0
         self.scene = PlanningSceneInterface()
         self.scene.remove_world_object()
-        cb.auto_marker_pose_update = True
-        
+
         robot.look_towards(self.look_x, self.look_y, self.look_z, 1)
         print('success')
-        
-        #play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
-        #play_axcli.wait_for_server()
-        #play_goal = PlayMotionGoal()
-        #play_goal.motion_name = 'close_gripper'
-        #play_axcli.send_goal(play_goal)
-        #play_axcli.wait_for_result()
-
-
        
         return sm.event.eMap
 
+    #Function for creating the Octomap by moving the head in left and right directions
     def OctoMap(self):
         global robot
         self.success = False
@@ -473,30 +451,27 @@ class DropObject():
             self.scene.remove_attached_object()
             rospy.sleep(0.1)
 
-        robot.look_towards(1, -1, 0.3, 2)
-        rospy.sleep(2)
-        robot.look_towards(1, -1, 0.9, 2)
-        rospy.sleep(2)
-        robot.look_towards(1, 0, 0.9, 2)
-        rospy.sleep(2)
-        robot.look_towards(1, 1, 0.9, 2)
-        rospy.sleep(2)
-        robot.look_towards(1, 1, 0.3, 2)
-        rospy.sleep(2)
-        robot.look_towards(1, 0, 0.3, 2)
-        rospy.sleep(2)
+        robot.look_towards(1, -1, 0.3, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, -1, 0.9, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 0, 0.9, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 1, 0.9, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 1, 0.3, 3)
+        rospy.sleep(3)
+        robot.look_towards(1, 0, 0.3, 3)
+        rospy.sleep(3)
         self.success = True
 
         return sm.event.eTargetReached
 
-
+    #Function for moving the robot head for viewing the target marker
     def LookTarget(self):
         global robot, marker
         
-        #print(marker)
         robot.print_marker(cb.target_id)
-        #for i in range(np.size(marker.markers)): 
-            #ProcessData.transform_to_base_footprint(marker.markers[i].pose.pose.position.x)
 
         robot.check_id_detection(cb.target_id)
         
@@ -514,15 +489,14 @@ class DropObject():
         else:
             return sm.event.eNone  
 
+    #Function for setting the pose of the arm
+
     def move_to(self):
         
         self.status = None
     
-        #self.result.error_code.val = None
-        #robot.marker_map_values()
-            #
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
-        x = robot.markers_pose[cb.target_id].x - 0.2
+        x = robot.markers_pose[cb.target_id].x - 0.1
         y = robot.markers_pose[cb.target_id].y
         z = robot.markers_pose[cb.target_id].z + 0.3
         
@@ -532,7 +506,7 @@ class DropObject():
         yaw = 0
         self.arm.set_start_state_to_current_state()
         target = PoseStamped()
-        target.header.frame_id = 'map'
+        target.header.frame_id = '/map'
         target.header.stamp = rospy.Time.now()
         target.pose.position.x = x 
         target.pose.position.y = y
@@ -545,11 +519,6 @@ class DropObject():
         target.pose.orientation.z = qut[2]
         target.pose.orientation.w = qut[3]
 
-        #print(actionlib.GoalStatus.SUCCEEDED)
-        #print(MoveItErrorCodes.PLANNING_FAILED)
-
-
-
         self.arm.set_pose_target(target)
         self.arm.go(wait=True)
         rospy.sleep(2)
@@ -558,6 +527,7 @@ class DropObject():
         else:
             return sm.event.eDrop
 
+    #Function for opening the gripper
 
     def Open_Gripper(self):
         self.Open = False
@@ -569,8 +539,6 @@ class DropObject():
         play_axcli.wait_for_result()
 
         print('Object Dropped')
-        
-
         self.Open = True
         rospy.sleep(0.3)
 
@@ -579,7 +547,7 @@ class DropObject():
         else:
             return sm.event.eOpen
     
-
+    #Function for returning the arm to Home Position
     def Home_Position(self):
         print('Moving to Home Position')
         play_axcli = actionlib.SimpleActionClient('/play_motion', PlayMotionAction)
@@ -592,7 +560,9 @@ class DropObject():
         robot.look_towards(1, 0, 1.2, 0.5)
 
         return sm.event.eTargetReached
-        
+
+    # return the result as 'success' to master if the robot drops the object successfully in the bin
+    # reset all the states to default
     def task_completed(self):
         sm.state_machine_run = False
         sm.State = sm.state.sInit
@@ -600,6 +570,8 @@ class DropObject():
         comm.drop_result.final_state = 'success'    
         sm.state_machine_run = False   
         return sm.event.eNone
+
+    #return failed result to the master
     
     def task_failed(self):
         sm.state_machine_run = False
@@ -609,8 +581,8 @@ class DropObject():
         sm.state_machine_run = False   
         return sm.event.eNone        
 
-        
 
+'''......................................... state machine .............................................'''
 
 class StateMachine():
     def __init__(self):
@@ -629,14 +601,19 @@ class StateMachine():
 
         self.state_machine_run = False
 
-
+    # This function calls the respective function of a state
+    # for eg. if sInit state is active it calles init() function
+    # every function returns an event 
+    # self.assign flag is set to false which will prevent it from calling multiple functions in a single loop
 
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
             self.Event = function()
             self.assign =False
 
+    # next state will be selected by using previous state and event
     def state_transition(self,PrevState, event, NextState):
+
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
@@ -671,6 +648,7 @@ class StateMachine():
                 
             #the assign flag will be set to false once any one assign statement has been executed ...
             # to avoid repition of assignment in one loop
+             # Same for transit flag - to avoid multiple transitions
             self.assign = True
             self.transit = True
             
@@ -688,6 +666,8 @@ class StateMachine():
             print('\n drop: state= ' + str(self.State) + ' event= ' + str(self.Event))
             
             #define state transitions here
+
+            
             '''state_transition(self,PrevState, event, NextState):'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
@@ -700,7 +680,7 @@ class StateMachine():
             #sLookTarget
             self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
             self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
-            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.smove_to)
+            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.sTaskFailed)
 
             #smove_to
             self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)
@@ -740,5 +720,3 @@ if __name__ == '__main__':
     
 
     rospy.spin()
-
-    
