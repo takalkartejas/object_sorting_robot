@@ -70,7 +70,6 @@ class CommunicationChannels():
         global cb
         rospy.Subscriber('/ar_pose_marker', AlvarMarkers, cb.ar_pose_marker_callback)
         rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
-        rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
         rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
         rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb) #used to know when the robot is moving and when it is successfully reached
 
@@ -89,13 +88,12 @@ class CommunicationChannels():
 
 '''................................. callback related functions....................................'''
 class CallBack():
+
     def __init__(self):
         global marker
+
+        # the result comes from /move_base/result topic
         self.move_base_result = 0
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
         
     def actioncallback(self, values):
         global ResetTSC
