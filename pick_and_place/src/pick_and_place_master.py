@@ -848,19 +848,22 @@ class PickAndPlace():
 
 if __name__ == '__main__':
     
-    #objects of all classes are global for everyone to access
+    #objects of all classes are made global 
     cb = CallBack() 
     sm = StateMachine()  
     robot = RobotFunctions()
     comm = CommunicationChannels()
     pap = PickAndPlace()
+
     '''rospy related content'''
+
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
     rospy.init_node('pick_and_place')
     
-    # goal_point_head = PointHeadActionGoal()
+    # note that the action server is also initialized in the rospy related content ...
+    # the server will handle the further process
     
     sm.state_machine()
     rospy.spin()
