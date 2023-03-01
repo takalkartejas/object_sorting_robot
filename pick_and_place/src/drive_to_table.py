@@ -764,7 +764,6 @@ class StateMachine():
             #sTurnTo90
             self.state_transition(self.state.sTurnTo90, self.event.eMoving, self.state.sTurnTo90)
             self.state_transition(self.state.sTurnTo90, self.event.eLook78, self.state.sLook78)
-            self.state_transition(self.state.sTurnTo90, self.event.eTargetReached, self.state.sTaskCompleted)
 
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
@@ -849,10 +848,7 @@ class DriveToTarget():
         success = robot.turn_to_target(self.target_angle) 
         #some times states will check which state called them to decide the next event
         if success == True:
-            if sm.previous_state == sm.state.sMoveToTarget:
-                return sm.event.eTargetReached
-            else:
-                return sm.event.eLook78
+            return sm.event.eLook78
         else:
             return sm.event.eMoving
         

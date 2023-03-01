@@ -5,7 +5,6 @@ Things to note:-
 1. master refers to pick_and_place_master.py in the comments
 2. comments are made above or inline of the relavant code
 
-
 '''
 
 import math
