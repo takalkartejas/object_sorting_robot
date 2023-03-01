@@ -609,28 +609,28 @@ class StateMachine():
         while not rospy.is_shutdown():
             self.TimeSliceCounter += 1
 
-            #connect funtions and states here
-            
-            #the assign flag will be set to false once any one assign statement has been executed ...
-            # to avoid repition of assignment in one loop
+            # the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop. 
+            # Same for transit flag - to avoid multiple transitions
             self.assign = True
             self.transit = True
         
-            '''assign_function_to_state(funtion, state)'''
+            '''******** assign_function_to_state(function, state) ********'''
             self.assign_function_to_state(pap.init, self.state.sInit)
             self.assign_function_to_state(pap.drive_to_table, self.state.sDriveToTable)
             self.assign_function_to_state(pap.task_completed, self.state.sTaskCompleted)
-            # self.assign_function_to_state(pap.look_7_8, self.state.sLook78)
             self.assign_function_to_state(pap.remap, self.state.sRemap)
             self.assign_function_to_state(pap.drive_to_bin, self.state.sDriveToBin)
             self.assign_function_to_state(pap.decide_marker, self.state.sDecideMarker)
             self.assign_function_to_state(pap.grasp, self.state.sGrasp)
             self.assign_function_to_state(pap.drop, self.state.sDrop)
-            #print current state and event
+
+            # print current state and event
+            # the print statement should mention the node name in short form at the beginning 
             print('\n MASTER: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
-            #define state transitions here
-            '''state_transition(self,PrevState, event, NextState):'''
+        
+            '''******* state_transition(self,PrevState, event, NextState) *******'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
             self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sRemap)
@@ -639,11 +639,6 @@ class StateMachine():
             self.state_transition(self.state.sDriveToTable, self.event.eNone, self.state.sDriveToTable)
             self.state_transition(self.state.sDriveToTable, self.event.eTargetReached, self.state.sDecideMarker)
             self.state_transition(self.state.sDriveToTable, self.event.eFailed, self.state.sRemap)
-
-            # #sLook78
-            # self.state_transition(self.state.sLook78, self.event.eNone, self.state.sLook78)
-            # self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
-            # self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sDecideMarker )
 
             #sDecideMarker
             self.state_transition(self.state.sDecideMarker , self.event.eNone, self.state.sDecideMarker )
@@ -702,34 +697,7 @@ class PickAndPlace():
         else:
             return sm.event.eTargetReached
     
-    # def look_7_8(self):
-    #     global auto_marker_pose_update
-    #     auto_marker_pose_update = True
-    #     robot.check_id_detection(9)
-    #     robot.look_towards(self.look_x, self.look_y, self.look_z) 
-    #     if robot.id7_detected == True and robot.id8_detected == True:
-    #         auto_marker_pose_update = False   
-    #         return sm.event.eTargetReached
-        
-    #     elif self.look_z < 0.2:
-    #         self.look_x = 1.0
-    #         self.look_y = 0.0
-    #         self.look_z = 0.8
-    #         return sm.event.eError
-
-    #     elif robot.id7_detected == False  and robot.id8_detected == False:
-    #         self.look_z -= 0.05
-    #         return sm.event.eMoving
-        
-    #     elif robot.id8_detected == True:
-    #         self.look_y -=0.05
-    #         return sm.event.eMoving
-
-    #     elif robot.id7_detected == True:
-    #         self.look_y +=0.05
-    #         return sm.event.eMoving
-
-        
+    
     def drive_to_bin(self):
         print('here')
         comm.drive_to_bin_action_client.send_goal_and_wait(self.bin_goal)
