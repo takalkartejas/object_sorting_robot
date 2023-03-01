@@ -7,23 +7,22 @@ This repository contains a program for a tiago robot which picks up pringle cans
 * docker 20.10.07
 * docker-compose version 5.0.3
 * Docker images :
-        1. fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline 
-        2. fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt
-        3. fbe-dockerreg.rwu.de/prj-iki-robotics/utils/code-reader-qr
+        * fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline 
+        * fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt
+        * fbe-dockerreg.rwu.de/prj-iki-robotics/utils/code-reader-qr
 
 ## Getting started
 * Ensure that above mentioned dependencies are met
 * To execute the program it must be ensured that the pc is connected to the robot.
-* Assign the robot's ip address to ROS_IP and ROS_HOSTNAME
-
-
 Add the following line to the `/etc/hosts` file (Use `sudo` to edit this file).
 
 ```
 192.168.7.31	tiago-66c tiagoc tiago control embedded
-```  
+``` 
 
-* And also execute following command
+* Assign the robot's ip address to ROS_IP and ROS_HOSTNAME
+
+* And also execute the following command in terminal
 ``` bash
 ROS_MASTER_URI=http://tiago-66c:11311
 ```
@@ -46,16 +45,16 @@ roslaunch pick_and_place start.launch
 ```
 
 ## Problems and solutions
-Problem1 : Grasping pipeline stops responding 
-Solutions: Restart the dockers
-Problem2 : movegroup not working
-Solutions: try restoring movegroup or the robot should be restarted
+* Problem1 : Grasping pipeline stops responding 
+* Solutions: Restart the dockers
+* Problem2 : movegroup not working
+* Solutions: try restoring movegroup or the robot should be restarted
 
       
 ## Authors
-Tejas Takalkar
-Animesh Gunaki
-Aakash Kavi
+* Tejas Takalkar
+* Animesh Gunaki
+* Aakash Kavi
 
 
 
