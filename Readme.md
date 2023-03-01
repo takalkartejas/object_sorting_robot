@@ -1,5 +1,22 @@
-# Objects sorting robot
+# Pick and place robot
 
+This repository contains a program for a tiago robot which picks up pringle cans and sode cans and puts them into respective bin. Refer ur [wiki](https://fbe-gitlab.hs-weingarten.de/stud-amr/2022-ws-aamr/tt-213268_tier3/-/wikis/Object-Sorting-Robot) for more information
+
+## Getting started
+Short paragraph in which is described, how the project can be started and
+what prerequisites must be fulfilled.
+
+        
+      
+## Problems and solutions
+Here you should state things that  might occur when starting your container / during runtime and how to fix them. This does not relate to the problems you were facing during developement.
+
+        
+      
+## Authors
+Tejas Takalkar
+Animesh Gunaki
+Aakash Kavi
 
 ## General description
  
