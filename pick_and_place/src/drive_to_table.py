@@ -3,16 +3,10 @@
 '''
 Things to note:- 
 1. master refers to pick_and_place_master.py in the comments
-2. comments are made before or inline of the relavant code
+2. comments are made above or inline of the relavant code
 
 
 '''
-
-
-
-
-
-
 
 import math
 from time import sleep
@@ -732,7 +726,7 @@ class StateMachine():
         sTurnToTarget = 5
         sMoveToTarget = 6
         sTurnToTableCenter = 7
-        sLookError = 8
+        sTaskFailed = 8
 
     def state_machine(self): 
         
@@ -751,7 +745,7 @@ class StateMachine():
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(drive.turn_to_90, self.state.sTurnTo90)
             self.assign_function_to_state(drive.look_7_8, self.state.sLook78)
-            self.assign_function_to_state(drive.Look_error, self.state.sLookError)
+            self.assign_function_to_state(drive.task_failed, self.state.sTaskFailed)
 
             # print current state and event
             # the print statement should mention the node name in short form at the beginning 
@@ -775,13 +769,13 @@ class StateMachine():
             #sLook78
             self.state_transition(self.state.sLook78, self.event.eMoving, self.state.sLook78)
             self.state_transition(self.state.sLook78, self.event.eTargetReached, self.state.sTaskCompleted)
-            self.state_transition(self.state.sLook78, self.event.eError, self.state.sLookError)
+            self.state_transition(self.state.sLook78, self.event.eError, self.state.sTaskFailed)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
 
-            #sLookError
-            self.state_transition(self.state.sLookError, self.event.eTargetReached, self.state.sLookError)
+            #sTaskFailed
+            self.state_transition(self.state.sTaskFailed, self.event.eTargetReached, self.state.sTaskFailed)
 
             sleep(0.1)
 
@@ -798,20 +792,31 @@ class DriveToTarget():
         self.look_x =1.0
         self.look_y =0.0
         self.look_z =0.8
-        
-    
+
+
+    # statemachine related funtions:
     def sInit(self):
-        # robot.look_towards(self.look_x,self.look_y,self.look_z, 2)
         robot.hard_code_marker_positions()
-        cb.move_base_result = 0
-        self.local_move_base_result = 0
-        self.look_concern = 0
+        cb.move_base_result = 0   # from topic move_base/result
+        # callback updates the variable automatically, 
+        #better to make local copy while making calulations or decisions 
+        self.local_move_base_result = 0 
+        # the robot will feel incresingly concerned everytime it is unable to detect the marker
+        # the task will fail if the concern goes above a limit
+        self.look_concern = 0 
+
         return sm.event.eTargetReached
     
+    # following method is used to judge the current state of move_base
+    #local_move_base_result:
+    # 0 = no target has been given yet
+    # 2 = the robot is moving
+    # 3 = the robot has reached the destination
+    # else = the move_base failed
     def go_to_table(self):
         
         if self.local_move_base_result== 0:
-            #home position value
+            #postion infront of the table
             angle = math.pi/2
             x, y = robot.calculate_table_target_pos(0.7)
             x = x + 0.05
@@ -839,9 +844,10 @@ class DriveToTarget():
             return sm.event.eNone
 
     def turn_to_90(self):
-
+        # the table is not exactly at 90 degrees
         self.target_angle = 87
         success = robot.turn_to_target(self.target_angle) 
+        #some times states will check which state called them to decide the next event
         if success == True:
             if sm.previous_state == sm.state.sMoveToTarget:
                 return sm.event.eTargetReached
@@ -850,7 +856,14 @@ class DriveToTarget():
         else:
             return sm.event.eMoving
         
-
+    # the goal is to look towards both 7 and 8 
+    # if both markers are detected task completed
+    # else start by look a bit upwards
+    # if one marker detected turn left or right depending on positioning
+    # if none is detected look down
+    # If you look all the way down and cant detect marker ...
+    # then increment look_concern and start all over by looking upwards
+    # if the look concern is high the task will fail 
     def look_7_8(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z, 0.5)
         rospy.sleep(0.5)
@@ -885,56 +898,10 @@ class DriveToTarget():
                 self.look_y +=0.05
                 return sm.event.eMoving
         
-           
-
-    # def turn_to_target_pose(self):
-
-    #     if sm.Event == sm.event.eTargetReached:
-    #         self.targetx, self.targety = robot.calculate_table_target_pos(0.7)
-    #         self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
-
-    #     # assign the target_angle in the function calling this function
-    #     success = robot.turn_to_target(self.target_angle)
-    #     if success == True:
-    #         return sm.event.eTargetReached
-    #     else:
-    #         return sm.event.eMoving
-    
-    # def move_to_target(self):
-    #     robot.update_robot_map_values()
-
-    #     #upper and lower limits
-    #     ul = 0.15
-    #     ll = 0.15
-        
-    #     #extreme limits
-    #     xl = 0.3
-    #     yl = 0.2
-
-    #     if self.targetx + ul >  robot.robot_map.x > self.targetx - ll and self.targety + ul >  robot.robot_map.y > self.targety - ll:
-    #         return sm.event.eTargetReached
-       
-    #     elif self.targetx + xl < robot.robot_map.x or self.targetx - xl > robot.robot_map.x or self.targety + yl < robot.robot_map.y:
-    #         return sm.event.eError
-        
-    #     else:
-    #         move.robot_forward(0.2)
-    #         return sm.event.eMoving
-
-
-    # def turn_to_table_center(self):
-    #     if sm.Event == sm.event.eTargetReached:
-    #         self.targetx, self.targety = robot.calculate_table_target_pos(0.0)
-    #         self.target_angle = robot.calulate_angle_of_point(self.targetx, self.targety)
-
-    #     # assign the target_angle in the function calling this function
-    #     success = robot.turn_to_target(self.target_angle)
-    #     if success == True:
-    #         return sm.event.eTargetReached
-    #     else:
-    #         return sm.event.eMoving       
-
-
+    # if the robot successfully moves to table and  detects 7 and 8    
+    # turn off the state machine
+    # return the result as 'success' to master
+    # reset all the states to default   
     def task_completed(self):
         sm.state_machine_run = False
         sm.State = sm.state.sInit
@@ -943,7 +910,10 @@ class DriveToTarget():
         comm.table_result.final_state = 'success'
         return sm.event.eNone
 
-    def Look_error(self):
+    # turn off the state machine
+    # return the result as 'failed' to master
+    # reset all the states to default  
+    def task_failed(self):
         sm.state_machine_run = False
         sm.State = sm.state.sInit
         sm.Event = sm.event.eNone
