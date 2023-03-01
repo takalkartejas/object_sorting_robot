@@ -92,6 +92,185 @@ class CommunicationChannels():
         print('started driveToBinServer')
 
 
+
+'''................................... callback related functions.......................................'''
+class CallBack():
+    def __init__(self):
+        global marker, sm
+        self.move_base_result = 0
+        self.target_bin = 0
+
+    def marker_angle_callback(self, angle1):
+        global angle
+        angle = angle1.data
+        
+    def actioncallback(self, values):
+        global ResetTSC
+        robot_moving_counter = 0
+        ResetTSC = True
+
+    #callback function for amcl_pose topic
+    def amcl_pose_callback(self, Pose):
+        global robot_pose
+        robot_pose = Pose
+        
+    #callback function for ar_pose_marker topic
+    def ar_pose_marker_callback(self, msg):
+        global marker, look, auto_marker_pose_update
+        marker = msg
+        if auto_marker_pose_update == True:
+            robot.update_all_markers()
+        
+    def scan_callback(self, msg):
+        global scan
+        scan = msg
+
+    def move_base_cb(self, msg):
+        self.move_base_result = msg.status.status
+
+    def drive_cb(self, msg):
+        if 4 < msg.target_id < 7:
+            self.target_bin = msg.target_id
+            sm.state_machine_run = True
+            sm.state_machine()
+            comm.bin_result.final_state = 'success'
+            comm.bin_action_server.set_succeeded(comm.bin_result)
+        else:
+            print('id out of range')
+            comm.bin_feedback.current_state = 'id out of range'
+            comm.table_feedback.current_state = 'id out of range'
+            comm.bin_action_server.set_aborted(comm.table_feedback)            
+        
+
+        
+'''.......................... this class handles all lidar data related functions .......................'''
+class LaserModel(object):
+
+    def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
+
+        # here the basic settings of your laser are defined
+        self.angle_min = angle_min
+        self.angle_max = angle_max
+        self.range_min = range_min
+        self.range_max = range_max
+        self.angle_inc = 0
+
+        # some more member variables that we use during execution
+        self.scan_data = scan_data
+    '''
+    Setter and getter methods for some member variables
+    '''
+
+    def set_angle_inc(self, angle_inc):
+        self.angle_inc = angle_inc
+
+    def get_angle_inc(self):
+        return self.angle_inc
+
+    def get_scan_length(self):
+        return len(self.scan_data)
+
+    '''
+    TODO: calculate the angle increment
+    '''
+
+    def calc_angle_inc(self):
+        angle_inc = (self.angle_max-self.angle_min)/ self.get_scan_length()
+        return angle_inc
+
+    '''
+    TODO: port your code from previous exercise
+    '''
+    def calc_closest_point(self):
+        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
+        minVal = mask_scan_data.min()
+        return(minVal)
+
+    def calc_index_of_closest_point(self):
+        index1 = 0
+        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
+        minVal = mask_scan_data.min()
+        for i in range (0, self.get_scan_length()-1):
+            if self.scan_data[i] == minVal:
+                index1 = i
+
+
+        return(index1)
+    def get_index_of_angle(self, angle):
+        pos = 0
+        actual_angle = 0
+        if self.angle_inc:
+            while actual_angle + self.angle_min < angle:
+                pos = pos + 1
+                actual_angle = pos * self.angle_inc
+            return pos
+        
+    def check_obstacle(self):
+        # get positions of -30 anf 30
+        min_angle = -30*math.pi/180
+        max_angle = 30*math.pi/180
+        obstacle = False
+        pos_max = 0
+        pos_min = 0
+        pos_min = self.get_index_of_angle(min_angle)
+        pos_max = self.get_index_of_angle(max_angle)
+        # print('\n pos min= ' + str(pos_min) + ' pos max=' + str(pos_max))
+
+        if self.scan_data and pos_max:
+            for i in range(pos_min, pos_max):
+                # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
+                if self.scan_data[i] < 0.4:
+                    obstacle = True
+            return obstacle
+ 
+    # def check_obstacle(self):
+    #     #-45 position
+        
+
+
+''' ......................................robot movement related functions..............................'''
+class RobotMovement(object):
+    def __init__(self):
+        global vel
+        global comm
+
+    def check_obstacle(self):
+        global scan
+        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
+        laser.set_angle_inc(scan.angle_increment)
+        self.obstacle = laser.check_obstacle()
+
+    def robot_forward(self, x):
+        self.check_obstacle()
+        if self.obstacle == False:
+            vel.linear.x = x
+            vel.angular.z =0
+            print('moving forward')
+            comm.pub.publish(vel)
+        else:
+            self.robot_stop()
+            print('obstacle')
+        return self.obstacle
+
+    def robot_stop(self):
+        vel.linear.x = 0
+        vel.angular.z =0
+        print('stopping')
+        comm.pub.publish(vel)
+
+    def robot_turn_left(self, z):
+        vel.angular.z = z
+        vel.linear.x = 0
+        # print('turning left')
+        comm.pub.publish(vel)
+
+    def robot_turn_right(self, z):
+        vel.angular.z = -z
+        vel.linear.x =0
+        print('turning right')
+        comm.pub.publish(vel)
+    
+  
 '''................................. this class handles all robot related functions ............................'''
 # None of these functions are states, these funtions are called by the states in the fsm to achieve the desired task
 class RobotFunctions():
@@ -489,185 +668,6 @@ class RobotFunctions():
         else:
             return False
 
-
-
-'''.......................... this class handles all lidar data related functions .......................'''
-class LaserModel(object):
-
-    def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
-
-        # here the basic settings of your laser are defined
-        self.angle_min = angle_min
-        self.angle_max = angle_max
-        self.range_min = range_min
-        self.range_max = range_max
-        self.angle_inc = 0
-
-        # some more member variables that we use during execution
-        self.scan_data = scan_data
-    '''
-    Setter and getter methods for some member variables
-    '''
-
-    def set_angle_inc(self, angle_inc):
-        self.angle_inc = angle_inc
-
-    def get_angle_inc(self):
-        return self.angle_inc
-
-    def get_scan_length(self):
-        return len(self.scan_data)
-
-    '''
-    TODO: calculate the angle increment
-    '''
-
-    def calc_angle_inc(self):
-        angle_inc = (self.angle_max-self.angle_min)/ self.get_scan_length()
-        return angle_inc
-
-    '''
-    TODO: port your code from previous exercise
-    '''
-    def calc_closest_point(self):
-        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
-        minVal = mask_scan_data.min()
-        return(minVal)
-
-    def calc_index_of_closest_point(self):
-        index1 = 0
-        mask_scan_data = np.ma.masked_equal(self.scan_data, 0.0, copy=False)
-        minVal = mask_scan_data.min()
-        for i in range (0, self.get_scan_length()-1):
-            if self.scan_data[i] == minVal:
-                index1 = i
-
-
-        return(index1)
-    def get_index_of_angle(self, angle):
-        pos = 0
-        actual_angle = 0
-        if self.angle_inc:
-            while actual_angle + self.angle_min < angle:
-                pos = pos + 1
-                actual_angle = pos * self.angle_inc
-            return pos
-        
-    def check_obstacle(self):
-        # get positions of -30 anf 30
-        min_angle = -30*math.pi/180
-        max_angle = 30*math.pi/180
-        obstacle = False
-        pos_max = 0
-        pos_min = 0
-        pos_min = self.get_index_of_angle(min_angle)
-        pos_max = self.get_index_of_angle(max_angle)
-        # print('\n pos min= ' + str(pos_min) + ' pos max=' + str(pos_max))
-
-        if self.scan_data and pos_max:
-            for i in range(pos_min, pos_max):
-                # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.4:
-                    obstacle = True
-            return obstacle
- 
-    # def check_obstacle(self):
-    #     #-45 position
-        
-
-
-''' ......................................robot movement related functions..............................'''
-class RobotMovement(object):
-    def __init__(self):
-        global vel
-        global comm
-
-    def check_obstacle(self):
-        global scan
-        laser = LaserModel(scan.ranges, scan.angle_min, scan.angle_max, scan.range_min, scan.range_max )
-        laser.set_angle_inc(scan.angle_increment)
-        self.obstacle = laser.check_obstacle()
-
-    def robot_forward(self, x):
-        self.check_obstacle()
-        if self.obstacle == False:
-            vel.linear.x = x
-            vel.angular.z =0
-            print('moving forward')
-            comm.pub.publish(vel)
-        else:
-            self.robot_stop()
-            print('obstacle')
-        return self.obstacle
-
-    def robot_stop(self):
-        vel.linear.x = 0
-        vel.angular.z =0
-        print('stopping')
-        comm.pub.publish(vel)
-
-    def robot_turn_left(self, z):
-        vel.angular.z = z
-        vel.linear.x = 0
-        # print('turning left')
-        comm.pub.publish(vel)
-
-    def robot_turn_right(self, z):
-        vel.angular.z = -z
-        vel.linear.x =0
-        print('turning right')
-        comm.pub.publish(vel)
-    
-      
-
-'''................................... callback related functions.......................................'''
-class CallBack():
-    def __init__(self):
-        global marker, sm
-        self.move_base_result = 0
-        self.target_bin = 0
-
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
-    def actioncallback(self, values):
-        global ResetTSC
-        robot_moving_counter = 0
-        ResetTSC = True
-
-    #callback function for amcl_pose topic
-    def amcl_pose_callback(self, Pose):
-        global robot_pose
-        robot_pose = Pose
-        
-    #callback function for ar_pose_marker topic
-    def ar_pose_marker_callback(self, msg):
-        global marker, look, auto_marker_pose_update
-        marker = msg
-        if auto_marker_pose_update == True:
-            robot.update_all_markers()
-        
-    def scan_callback(self, msg):
-        global scan
-        scan = msg
-
-    def move_base_cb(self, msg):
-        self.move_base_result = msg.status.status
-
-    def drive_cb(self, msg):
-        if 4 < msg.target_id < 7:
-            self.target_bin = msg.target_id
-            sm.state_machine_run = True
-            sm.state_machine()
-            comm.bin_result.final_state = 'success'
-            comm.bin_action_server.set_succeeded(comm.bin_result)
-        else:
-            print('id out of range')
-            comm.bin_feedback.current_state = 'id out of range'
-            comm.table_feedback.current_state = 'id out of range'
-            comm.bin_action_server.set_aborted(comm.table_feedback)            
-        
 
 '''......................................... state machine .............................................'''
 class StateMachine():
