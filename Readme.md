@@ -7,9 +7,9 @@ This repository contains a program for a tiago robot which picks up pringle cans
 * docker 20.10.07
 * docker-compose version 5.0.3
 * Docker images :
-        * fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline 
-        * fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt
-        * fbe-dockerreg.rwu.de/prj-iki-robotics/utils/code-reader-qr
+        *  fbe-dockerreg.rwu.de/mat-iki/amr-grasping-pipeline 
+        *  fbe-dockerreg.rwu.de/prj-iki-robotics/robots/kurt
+        *  fbe-dockerreg.rwu.de/prj-iki-robotics/utils/code-reader-qr
 
 ## Getting started
 * Ensure that above mentioned dependencies are met
