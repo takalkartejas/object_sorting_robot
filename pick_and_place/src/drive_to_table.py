@@ -231,9 +231,7 @@ class LaserModel(object):
                 if self.scan_data[i] < 0.5:
                     obstacle = True
             return obstacle
- 
-    # def check_obstacle(self):
-    #     #-45 position
+
         
 
 
