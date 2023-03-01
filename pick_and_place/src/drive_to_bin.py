@@ -248,6 +248,7 @@ class RobotMovement(object):
         self.obstacle = laser.check_obstacle()
 
     def robot_forward(self, x):
+        #check obstacle within the range of plus minus 30 degrees and 0.7m
         self.check_obstacle()
         if self.obstacle == False:
             vel.linear.x = x
