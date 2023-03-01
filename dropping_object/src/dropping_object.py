@@ -83,10 +83,13 @@ class callback():
 
     def __init__(self):
         self.id = 2000
+        self.auto_marker_pose_update= False
     
     def ar_pose_marker_callback(self, msg):
         global marker 
         marker = msg
+        if self.auto_marker_pose_update == True:
+            robot.update_all_markers()
 
     def feedback_callback(self, feedback):
         global feedback_flag
@@ -445,7 +448,7 @@ class DropObject():
         self.look_y = 0
         self.scene = PlanningSceneInterface()
         self.scene.remove_world_object()
-
+        cb.auto_marker_pose_update = True
         
         robot.look_towards(self.look_x, self.look_y, self.look_z, 1)
         print('success')
@@ -470,18 +473,18 @@ class DropObject():
             self.scene.remove_attached_object()
             rospy.sleep(0.1)
 
-        robot.look_towards(1, -1, 0.3, 3)
-        rospy.sleep(3)
-        robot.look_towards(1, -1, 0.9, 3)
-        rospy.sleep(3)
-        robot.look_towards(1, 0, 0.9, 3)
-        rospy.sleep(3)
-        robot.look_towards(1, 1, 0.9, 3)
-        rospy.sleep(3)
-        robot.look_towards(1, 1, 0.3, 3)
-        rospy.sleep(3)
-        robot.look_towards(1, 0, 0.3, 3)
-        rospy.sleep(3)
+        robot.look_towards(1, -1, 0.3, 2)
+        rospy.sleep(2)
+        robot.look_towards(1, -1, 0.9, 2)
+        rospy.sleep(2)
+        robot.look_towards(1, 0, 0.9, 2)
+        rospy.sleep(2)
+        robot.look_towards(1, 1, 0.9, 2)
+        rospy.sleep(2)
+        robot.look_towards(1, 1, 0.3, 2)
+        rospy.sleep(2)
+        robot.look_towards(1, 0, 0.3, 2)
+        rospy.sleep(2)
         self.success = True
 
         return sm.event.eTargetReached
@@ -519,7 +522,7 @@ class DropObject():
         #robot.marker_map_values()
             #
         print (robot.markers_pose[cb.target_id].x, robot.markers_pose[cb.target_id].y, robot.markers_pose[cb.target_id].z)
-        x = robot.markers_pose[cb.target_id].x - 0.1
+        x = robot.markers_pose[cb.target_id].x - 0.2
         y = robot.markers_pose[cb.target_id].y
         z = robot.markers_pose[cb.target_id].z + 0.3
         
@@ -697,7 +700,7 @@ class StateMachine():
             #sLookTarget
             self.state_transition(self.state.sLookTarget, self.event.eNone, self.state.sLookTarget)
             self.state_transition(self.state.sLookTarget, self.event.eMove, self.state.smove_to)
-            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.sTaskFailed)
+            self.state_transition(self.state.sLookTarget, self.event.eFailed, self.state.smove_to)
 
             #smove_to
             self.state_transition(self.state.smove_to, self.event.eNone, self.state.smove_to)

@@ -1,4 +1,12 @@
 #!/usr/bin/env python
+
+'''
+Things to note:- 
+1. master refers to pick_and_place_master.py in the comments
+2. comments are made above or inline of the relavant code
+
+'''
+
 import math
 from time import sleep
 import numpy as np
@@ -15,17 +23,15 @@ from sensor_msgs.msg import LaserScan                    #scan
 
 #action clients
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
 
-#action server
+#action servers
 from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceFeedback, PickPlaceActionGoal, PickPlaceResult
 
 #publishers
 from geometry_msgs.msg import Twist #servoing_cmd_vel
 
-#head_controller/point_head_action/goal
-from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
-
-#for states and events
+#to enumarate states and events in FSM
 from enum import Enum 
 
 #transormation
@@ -33,10 +39,7 @@ import tf
 from tf2_ros import TransformStamped
 import tf2_geometry_msgs
 
-# import robot functions class
-from robot_functions import RobotFunctions
-
-#for converting to base_footprint
+#for converting from map to base_footprint
 from geometry_msgs.msg import PoseStamped
 
 
@@ -49,10 +52,7 @@ vel = Twist()
 #all data from amcl_pose topic
 robot_pose = PoseWithCovarianceStamped()
 
-# angle from marker_angle
-angle = 2000
-
-#A flag to start and stop updating marker_pose values continously by the callback
+#A flag to start or stop updating marker_pose values automatically using the callback
 auto_marker_pose_update = False
 
 
@@ -61,6 +61,7 @@ auto_marker_pose_update = False
 global scan
 scan = LaserScan()
 
+''' ............................funtions related to all communication protocols.......................'''
 class CommunicationChannels():
 
     def __init__(self):
@@ -72,7 +73,7 @@ class CommunicationChannels():
         rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
         rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
         rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
-        rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb)
+        rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb) #used to know when the robot is moving and when it is successfully reached
 
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)
@@ -90,406 +91,69 @@ class CommunicationChannels():
         self.bin_result = PickPlaceResult()
         print('started driveToBinServer')
 
-'''................................. this class handles all robot related functions ............................'''
-class RobotFunctions():
+
+
+'''................................... callback related functions.......................................'''
+class CallBack():
     def __init__(self):
         global marker
 
+        # the result comes from /move_base/result topic
+        self.move_base_result = 0
+        self.target_bin = 0
+    
+    def move_base_action_callback(self, values):
+        global ResetTSC
+        robot_moving_counter = 0
+        ResetTSC = True
 
-        class pose():
-                x = 0
-                y = 0
-                z = 0
-                qx = 0
-                qy = 0
-                qz = 0
-                qw = 0
-        # a_b = position of a wrt b
-        self.marker_map = pose()
-        self.marker_base = pose()
-        self.robot_map = pose()
-        self.robot_marker = pose()
-
-        '''self.update_all_markers self.print_markers'''
-        #use this array to store all positions of markers
-        self.markers_pose = [None]*20
-        #this needs to be done so that every element of array has a seperate address
-        # if other object of pose() is passed to an element its adress gets passed ..
-        # causing same adresses and same vales of different elements
-        for i in range(0,20):
-            self.markers_pose[i] = pose()
-
-        '''update robot map values'''
-        # for transforming robot frame into map frame to get robot location
-        self.robot_robot = PoseWithCovarianceStamped().pose 
-
-
-    ''' _____________ update related functions _________________'''
-
-    def update_all_markers(self):
-        global marker
-        marker1 = marker  
-        if marker1 != 0:
-            for i in range(np.size(marker1.markers)):    
-                    id = marker1.markers[i].id 
-                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
-                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
-                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
-                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
-                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
-                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
-                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
-         
-    def update_marker_base_value(self, marker_pos):
-
-        obj_pose = PoseStamped()
-        obj_pose.pose.position.x    = marker_pos.x 
-        obj_pose.pose.position.y    = marker_pos.y 
-        obj_pose.pose.position.z    = marker_pos.z 
-        obj_pose.pose.orientation.x = marker_pos.qx 
-        obj_pose.pose.orientation.y = marker_pos.qy 
-        obj_pose.pose.orientation.z = marker_pos.qz
-        obj_pose.pose.orientation.w = marker_pos.qw
-
-        if obj_pose.pose.position.x == 0:
-            sleep(0.1)
-            print('unable to get obj_pose')
-            return(marker_pos)
-
-        else:
-            # The following lines transform the pose to base footprint frame.
-            listener = tf.TransformListener()
-            try:
-                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(10))
-                (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
-            except Exception as e:
-                rospy.logerr('#'*20+"\n\n"+str(e))
-            t = TransformStamped()
-            t.transform.translation.x = trans[0]
-            t.transform.translation.y = trans[1]
-            t.transform.translation.z = trans[2]
-            t.transform.rotation.x = rot[0]
-            t.transform.rotation.y = rot[1]
-            t.transform.rotation.z = rot[2]
-            t.transform.rotation.w = rot[3]
-            obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
-            obj_pose.header.frame_id = 'base_footprint'
-            #print('\n obj_pose= ' + str(obj_pose))
-
-            marker_pos.x = obj_pose.pose.position.x
-            marker_pos.y = obj_pose.pose.position.y
-            marker_pos.z = obj_pose.pose.position.z
-            marker_pos.qx = obj_pose.pose.orientation.x           
-            marker_pos.qy = obj_pose.pose.orientation.y
-            marker_pos.qz = obj_pose.pose.orientation.z
-            marker_pos.qw = obj_pose.pose.orientation.w
-
-            return(marker_pos)
-            
-
-    def update_robot_map_values(self):
+    #callback function for amcl_pose topic
+    def amcl_pose_callback(self, Pose):
         global robot_pose
-        self.robot_map.x = robot_pose.pose.pose.position.x
-        self.robot_map.y = robot_pose.pose.pose.position.y
-        self.robot_map.z = robot_pose.pose.pose.position.z
-        self.robot_map.qz = robot_pose.pose.pose.orientation.z
-        self.robot_map.qw = robot_pose.pose.pose.orientation.w
-
-    def update_robot_map_values_slow(self):
-        self.robot_robot.pose.position.x = 0
-        self.robot_robot.pose.position.y = 0
-        self.robot_robot.pose.position.z = 0
-        self.robot_robot.pose.orientation.x = 0
-        self.robot_robot.pose.orientation.y = 0
-        self.robot_robot.pose.orientation.z = 0 
-        self.robot_robot.pose.orientation.w = 1           
-
-        listener = tf.TransformListener()
-        try:
-            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(10))
-            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
-        except Exception as e:
-            rospy.logerr('#'*20+"\n\n"+str(e))
-        t = TransformStamped()
-        t.transform.translation.x = trans[0]
-        t.transform.translation.y = trans[1]
-        t.transform.translation.z = trans[2]
-        t.transform.rotation.x = rot[0]
-        t.transform.rotation.y = rot[1]
-        t.transform.rotation.z = rot[2]
-        t.transform.rotation.w = rot[3]
-        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
-        intermidiate_robot.header.frame_id = 'map' 
-
-        self.robot_map.x = intermidiate_robot.pose.position.x
-        self.robot_map.y = intermidiate_robot.pose.position.y
-        self.robot_map.z =intermidiate_robot.pose.position.z
-        self.robot_map.qz = intermidiate_robot.pose.orientation.z
-        self.robot_map.qw = intermidiate_robot.pose.orientation.w
-
-    ''' _____________ non update related functions _________________'''
-
-
-    def calculate_robot_angle(self):
-        self.update_robot_map_values_slow()
-        #euler angle formula for ez
-        self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
-        self.robot_map_angle = math.degrees(self.robot_map_angle)
-        # we get angles from -90 to +90
-        # we need to check in which quadrant the angle lies to give it a value between 0 to 360
-        # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
-        if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
-            self.robot_map_angle = self.robot_map_angle
-
-        # 2nd quadrant = -90 to 0 ; qz = 0.7071068 to 1 ; actual range = 90 to 180
-        elif -90.0 < self.robot_map_angle < 0.0 and 0.7071068 < self.robot_map.qz < 1.0:
-            self.robot_map_angle = (90.0 + self.robot_map_angle) + 90.0 
-
-        # 3rd quadrant = 0 to 90 ; qz = else ; actual range = 180 to 270
-        elif 0.0 < self.robot_map_angle < 90.0:
-            self.robot_map_angle = self.robot_map_angle + 180.0
-
-        # 4th quadrant = else ; actual range = 270 to 360
-        else: 
-            self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
-                    
-    def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
-        global comm
-        Goal = MoveBaseGoal()
-        Goal.target_pose.header.frame_id = 'map'
-        Goal.target_pose.pose.position.x = goal_x
-        Goal.target_pose.pose.position.y = goal_y
-        Goal.target_pose.pose.orientation.z = goal_qz
-        Goal.target_pose.pose.orientation.w = goal_qw
-        comm.move_base_action_client.send_goal(Goal, feedback_cb = cb.actioncallback)       
-        comm.move_base_action_client.wait_for_server()
-        # comm.move_base_action_client.wait_for_result()
-        self.state_result = comm.move_base_action_client.get_result()
-
-    def look_towards(self,x,y,z):
-        global comm
-        goal_point_head = PointHeadActionGoal()
-        goal_point_head.goal.target.point.x = x
-        goal_point_head.goal.target.point.y = y 
-        goal_point_head.goal.target.point.z = z
-        goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
-        goal_point_head.goal.target.header.frame_id = 'base_footprint'
-        goal_point_head.goal.min_duration=rospy.Duration(2)
-        comm.pub_point_head.publish(goal_point_head) 
-        rospy.sleep(0.1)
-        comm.pub_point_head.publish(goal_point_head)
-
-    def print_marker(self, id):
-        # id=2000 indicates print them all
-        if id == 2000:
-            
-            for i in range(np.size(self.markers_pose)):
-                if self.markers_pose[i].x != 0:
-                    marker_id = i
-                    x = self.markers_pose[i].x
-                    y = self.markers_pose[i].y
-                    z = self.markers_pose[i].z
-                    qx = self.markers_pose[i].qx
-                    qy = self.markers_pose[i].qy
-                    qz = self.markers_pose[i].qz
-                    qw = self.markers_pose[i].qw
-                    print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
-                    + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
-                    + str(qw))
-        else:
-            for i in range(np.size(self.markers_pose)):
-                if id  == i:
-                    if self.markers_pose[i].x != 0:
-                        marker_id = i
-                        x = self.markers_pose[i].x
-                        y = self.markers_pose[i].y
-                        z = self.markers_pose[i].z
-                        qx = self.markers_pose[i].qx
-                        qy = self.markers_pose[i].qy
-                        qz = self.markers_pose[i].qz
-                        qw = self.markers_pose[i].qw
-                        print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
-                        + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
-                        + str(qw))
-                    else:
-                        print('None')
-
-
-    def hard_code_marker_positions(self):
-
-        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
-        #right marker of pick table
-        self.markers_pose[7].x = 2.1922
-        self.markers_pose[7].y = -0.7927
-        self.markers_pose[7].z = 0.6708
-
-        #left marker of pick table
-        self.markers_pose[8].x = 1.542
-        self.markers_pose[8].y = -0.8337
-        self.markers_pose[8].z = 0.691
-
-        self.table_angle = 90
-
-        #pringles drop location
-        self.markers_pose[5].x = 3.269
-        self.markers_pose[5].y = -1.04
-        self.markers_pose[5].z = 0.4723
-        self.pringle_bin_angle = 40*math.pi/180
-
-        # #pringles drop location
-        # self.markers_pose[5].x = 3.43
-        # self.markers_pose[5].y = -1.25
-        # self.markers_pose[5].z = 0.4723
-        # self.pringle_bin_angle = 40*math.pi/180
-
-        #cans drop location
-        self.markers_pose[6].x = -0.168354132679
-        self.markers_pose[6].y = -2.77865477915
-        self.markers_pose[6].z = 0.322488924302
-        self.can_bin_angle = 215*math.pi/180
-
-    def hard_code_marker_positions_simulation(self):
-        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
-        #right marker of pick table
-        self.markers_pose[7].x = 0.1923
-        self.markers_pose[7].y = 1.207
-        self.markers_pose[7].z = 0.6708
-
-        #left marker of pick table
-        self.markers_pose[8].x = -0.458
-        self.markers_pose[8].y = 1.166
-        self.markers_pose[8].z = 0.691
-
-        self.table_angle = 90*math.pi/180
-
-        #pringles drop location
-        self.markers_pose[5].x = 1.26
-        self.markers_pose[5].y = 1.0
-        self.markers_pose[5].z = 0.4723
-        self.pringle_bin_angle = 30*math.pi/180
-
-        #cans drop location
-        self.markers_pose[6].x = -2.168
-        self.markers_pose[6].y = -1.78
-        self.markers_pose[6].z = 0.775
-        self.can_bin_angle = 225*math.pi/180
-
-    def calculate_table_target_pos(self, dist):
+        robot_pose = Pose
         
-        self.update_all_markers()
-        # x at the center of the table
-        table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
-
-        # y 0.7 meter ahead of the table 
-        table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - dist
-        print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
-        return table_target_x, table_target_y
-    
-    def calculate_bin_target_pose(self, dist):
-
-        if cb.target_bin ==5:
-            self.bin_angle = self.pringle_bin_angle
-            
-        else:
-            self.bin_angle = self.can_bin_angle
-            dist = dist + 0.15
-
-        target_x = self.markers_pose[cb.target_bin].x -  dist*math.cos(self.bin_angle)
-        target_y = self.markers_pose[cb.target_bin].y -  dist*math.sin(self.bin_angle)
-
-        return target_x, target_y
-    
-    def calulate_angle_of_point(self,x2,y2):
-
-        self.update_robot_map_values()
-
-        x1 = self.robot_map.x
-        y1 = self.robot_map.y
-
-        #random point along x axis of robot
-        x3 = x1 + 1
-        y3 = y1
-
-        #calculate angle using 3 point method
-        d12 = math.sqrt((x2 - x1)**2 + (y2- y1)**2)
-        d23 = math.sqrt((x3 - x2)**2 + (y3- y2)**2)
-        d13 = math.sqrt((x3 - x1)**2 + (y3- y1)**2)
-
-        angle = math.acos((d12**2 + d13**2 - d23**2)/(2*d12*d13))
-        angle = angle *180/math.pi
-
-        #check quadrant and adjust angle
-        if y2 - y1 < 0:
-            angle = 360 -angle 
+    #callback function for ar_pose_marker topic
+    def ar_pose_marker_callback(self, msg):
+        global marker, look, auto_marker_pose_update
+        marker = msg
+        #if auto update flag is true then this callback will automatically ...
+        #update the positions of markers in the robot.markers_pose variable
+        if auto_marker_pose_update == True:
+            robot.update_all_markers()
         
-        return angle
-    
-    def check_id_detection(self, target_id):
-        global marker, id
-        marker1 = marker  
-        self.id7_detected = False  
-        self.id8_detected = False
-        self.target_id_detected = False       
-        if marker1 != 0:
-            for i in range(np.size(marker.markers)):    
-                    id = marker1.markers[i].id 
-                    if id == 7:
-                        self.id7_detected = True
-                    elif id == 8:
-                        self.id8_detected = True
-                    elif id == target_id:
-                        self.target_id_detected = True
+    def scan_callback(self, msg):
+        global scan
+        scan = msg
 
-    def turn_to_target(self, target_angle):
+    # callback for move_base/result
+    def move_base_cb(self, msg):
+        self.move_base_result = msg.status.status
 
-        robot.calculate_robot_angle()
-        print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
-        #lower limit and upper limit
-        ll = 3
-        ul = 3
-        # the following sert of lines handels the suddent transition from 360 to 0,...
-        #  the upper limit becomes x + 360 and lower limit x + 360 -15
-        # the current angle is also x + 360 within 0 to 15
-        if target_angle < ll:
-            target_angle = target_angle + 360
-            if robot.robot_map_angle <ll:
-                current_angle = robot.robot_map_angle + 360
-            else: 
-                current_angle = robot.robot_map_angle
+    # /driveToBinServer callback, this callback will recieve data from client i.e. pick_and_place_master
+    def drive_cb(self, msg):
+        # the expected input is either 5 or 6, as in table marker ids
+        if 4 < msg.target_id < 7:
+            self.target_bin = msg.target_id
+            # the while loop inside the state machine runs when the flag is true ..
+            # the loop will stop otherwise
+            sm.state_machine_run = True
+            sm.state_machine()
+            # after the test machine completes its execution the result will be a string either 'failed' or 'success'
+            # the set_succeeded function alows us to send this reult back to the client
+            comm.bin_result.final_state = 'success'
+            comm.bin_action_server.set_succeeded(comm.bin_result)
+
+        # master will always send 5 and 6 number while calling action server so else condition will not arise
+        # else condition is used for human errors when the action server is directly called trough terminal    
         else:
-            current_angle = robot.robot_map_angle
+            print('id out of range')
+            comm.bin_feedback.current_state = 'id out of range'
+            comm.table_feedback.current_state = 'id out of range'
+            comm.bin_action_server.set_aborted(comm.table_feedback)            
+        
 
-        #implement pid type control
-        error = abs(robot.robot_map_angle - current_angle)
-        m = 0.3
-        c = 0.2
-        turning_speed = m* error +c
-        if turning_speed > 1:
-            turning_speed = 1
-
-        # check angle before turning
-        if target_angle > current_angle:
-            move.robot_turn_left(turning_speed)
-            rospy.sleep(0.1)
-            move.robot_turn_left(turning_speed)
-            rospy.sleep(0.1)
-                                          
-        else:
-            move.robot_turn_right(turning_speed) 
-            rospy.sleep(0.1)   
-            move.robot_turn_right(turning_speed) 
-            rospy.sleep(0.1)
-
-        rospy.sleep(0.1)
-
-        if target_angle - ll < current_angle < target_angle + ul:
-            return True
-        else:
-            return False
-
-
-
-'''................................. this class handles all laser related functions ............................'''
+        
+'''.......................... this class handles all lidar data related functions .......................'''
 class LaserModel(object):
 
     def __init__(self, scan_data, angle_min, angle_max, range_min, range_max):
@@ -565,16 +229,13 @@ class LaserModel(object):
         if self.scan_data and pos_max:
             for i in range(pos_min, pos_max):
                 # print('\n value' + str(i) + '=' + str(self.scan_data[i]))
-                if self.scan_data[i] < 0.4:
+                if self.scan_data[i] < 0.5:
                     obstacle = True
             return obstacle
- 
-    # def check_obstacle(self):
-    #     #-45 position
-        
 
-''' ....................................this class handles all robot movement related functions.......................'''
-        
+
+
+''' ......................................robot movement related functions..............................'''
 class RobotMovement(object):
     def __init__(self):
         global vel
@@ -587,6 +248,7 @@ class RobotMovement(object):
         self.obstacle = laser.check_obstacle()
 
     def robot_forward(self, x):
+        #check obstacle within the range of plus minus 30 degrees and 0.7m
         self.check_obstacle()
         if self.obstacle == False:
             vel.linear.x = x
@@ -616,65 +278,399 @@ class RobotMovement(object):
         print('turning right')
         comm.pub.publish(vel)
     
-      
-
-
-
-
-'''................................. callback related functions....................................'''
-
-class CallBack():
+  
+'''................................. this class handles all robot related functions ............................'''
+# None of these functions are states, these funtions are called by the states in the fsm to achieve the desired task
+class RobotFunctions():
     def __init__(self):
-        global marker, sm
-        self.move_base_result = 0
-        self.target_bin = 0
 
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
-    def actioncallback(self, values):
-        global ResetTSC
-        robot_moving_counter = 0
-        ResetTSC = True
+        #define a datatype to store the postion and orientation 
+        class pose():
+                x = 0
+                y = 0
+                z = 0
+                qx = 0
+                qy = 0
+                qz = 0
+                qw = 0
 
-    #callback function for amcl_pose topic
-    def amcl_pose_callback(self, Pose):
-        global robot_pose
-        robot_pose = Pose
-        
-    #callback function for ar_pose_marker topic
-    def ar_pose_marker_callback(self, msg):
-        global marker, look, auto_marker_pose_update
-        marker = msg
-        if auto_marker_pose_update == True:
-            robot.update_all_markers()
-        
-    def scan_callback(self, msg):
-        global scan
-        scan = msg
+        # a_b = position of 'a' wrt 'b'
+        self.robot_map = pose()
 
-    def move_base_cb(self, msg):
-        self.move_base_result = msg.status.status
+        #use this array to store all positions of markers
+        self.markers_pose = [None]*20
 
-    def drive_cb(self, msg):
-        if 4 < msg.target_id < 7:
-            self.target_bin = msg.target_id
-            sm.state_machine_run = True
-            sm.state_machine()
-            comm.bin_result.final_state = 'success'
-            comm.bin_action_server.set_succeeded(comm.bin_result)
+        # this needs to be done so that every element of array has a seperate address
+        # if other object of class pose() is passed to an element its adress gets passed ..
+        # causing same adresses and same values of different elements
+        for i in range(0,20):
+            self.markers_pose[i] = pose()
+
+        # for transforming robot frame into map frame to get robot location
+        self.robot_robot = PoseWithCovarianceStamped().pose  # used by update_robot_map_values_slow()
+
+
+    ''' _____________ update related functions _________________'''
+
+    def update_all_markers(self):
+        #markers_pose contains position data of all markers, data is arranged in the array as per the id numbers
+        global marker
+
+        # the callback function may update the global variable marker while the for loop is running causing issues
+        # to avoid this create a local variable of marker first 
+        local_marker = marker  
+        if local_marker != 0:
+            for i in range(np.size(local_marker.markers)):    
+                    id = local_marker.markers[i].id 
+                    self.markers_pose[id].x = local_marker.markers[i].pose.pose.position.x
+                    self.markers_pose[id].y = local_marker.markers[i].pose.pose.position.y
+                    self.markers_pose[id].z = local_marker.markers[i].pose.pose.position.z
+                    self.markers_pose[id].qx = local_marker.markers[i].pose.pose.orientation.x             
+                    self.markers_pose[id].qy = local_marker.markers[i].pose.pose.orientation.y
+                    self.markers_pose[id].qz = local_marker.markers[i].pose.pose.orientation.z
+                    self.markers_pose[id].qw = local_marker.markers[i].pose.pose.orientation.w                  
+         
+     # this function takes marker_pose in map frame as an input arg and returns the pose in base_footprint     
+    def update_marker_base_value(self, marker_pos):
+    
+        obj_pose = PoseStamped()
+        obj_pose.pose.position.x    = marker_pos.x 
+        obj_pose.pose.position.y    = marker_pos.y 
+        obj_pose.pose.position.z    = marker_pos.z 
+        obj_pose.pose.orientation.x = marker_pos.qx 
+        obj_pose.pose.orientation.y = marker_pos.qy 
+        obj_pose.pose.orientation.z = marker_pos.qz
+        obj_pose.pose.orientation.w = marker_pos.qw
+
+        if obj_pose.pose.position.x == 0:
+            sleep(0.1)
+            print('unable to get obj_pose')
+            return(marker_pos)
+
         else:
-            print('id out of range')
-            comm.bin_feedback.current_state = 'id out of range'
-            comm.table_feedback.current_state = 'id out of range'
-            comm.bin_action_server.set_aborted(comm.table_feedback)            
+            # The following lines transform the pose to base footprint frame.
+            listener = tf.TransformListener()
+            try:
+                listener.waitForTransform('/base_footprint', '/map', rospy.Time(0), rospy.Duration(10))
+                (trans, rot) = listener.lookupTransform('/base_footprint', '/map', rospy.Time(0))
+            except Exception as e:
+                rospy.logerr('#'*20+"\n\n"+str(e))
+            t = TransformStamped()
+            t.transform.translation.x = trans[0]
+            t.transform.translation.y = trans[1]
+            t.transform.translation.z = trans[2]
+            t.transform.rotation.x = rot[0]
+            t.transform.rotation.y = rot[1]
+            t.transform.rotation.z = rot[2]
+            t.transform.rotation.w = rot[3]
+            obj_pose=tf2_geometry_msgs.do_transform_pose(obj_pose,t)
+            obj_pose.header.frame_id = 'base_footprint'
+            #print('\n obj_pose= ' + str(obj_pose))
+
+            marker_pos.x = obj_pose.pose.position.x
+            marker_pos.y = obj_pose.pose.position.y
+            marker_pos.z = obj_pose.pose.position.z
+            marker_pos.qx = obj_pose.pose.orientation.x           
+            marker_pos.qy = obj_pose.pose.orientation.y
+            marker_pos.qz = obj_pose.pose.orientation.z
+            marker_pos.qw = obj_pose.pose.orientation.w
+
+            return(marker_pos)
+            
+    #this funtion uses amcl_pose to get the robot position
+    def update_robot_map_values(self):
+        global robot_pose
+        self.robot_map.x = robot_pose.pose.pose.position.x
+        self.robot_map.y = robot_pose.pose.pose.position.y
+        self.robot_map.z = robot_pose.pose.pose.position.z
+        self.robot_map.qz = robot_pose.pose.pose.orientation.z
+        self.robot_map.qw = robot_pose.pose.pose.orientation.w
+
+    def update_robot_map_values_slow(self):
+        # it is necessary to get accurate angle repeatedly,...
+        #  this funtion is not using amcl_pose it is using transformation for that....
+        #  Amcl pose updates for 10 degree angle rotation which is useless for aligning.
+        # the processing takes time hence the funtion is slow
+
+        #take a 0,0,0, co-ordinate in base_footprint and transform to map frame to get robot position
+        self.robot_robot.pose.position.x = 0
+        self.robot_robot.pose.position.y = 0
+        self.robot_robot.pose.position.z = 0
+        self.robot_robot.pose.orientation.x = 0
+        self.robot_robot.pose.orientation.y = 0
+        self.robot_robot.pose.orientation.z = 0 
+        self.robot_robot.pose.orientation.w = 1           
+
+        listener = tf.TransformListener()
+        try:
+            listener.waitForTransform('/map', '/base_footprint', rospy.Time(0), rospy.Duration(10))
+            (trans, rot) = listener.lookupTransform('/map', '/base_footprint', rospy.Time(0))
+        except Exception as e:
+            rospy.logerr('#'*20+"\n\n"+str(e))
+        t = TransformStamped()
+        t.transform.translation.x = trans[0]
+        t.transform.translation.y = trans[1]
+        t.transform.translation.z = trans[2]
+        t.transform.rotation.x = rot[0]
+        t.transform.rotation.y = rot[1]
+        t.transform.rotation.z = rot[2]
+        t.transform.rotation.w = rot[3]
+        intermidiate_robot =tf2_geometry_msgs.do_transform_pose(self.robot_robot,t)
+        intermidiate_robot.header.frame_id = 'map' 
+
+        self.robot_map.x = intermidiate_robot.pose.position.x
+        self.robot_map.y = intermidiate_robot.pose.position.y
+        self.robot_map.z =intermidiate_robot.pose.position.z
+        self.robot_map.qz = intermidiate_robot.pose.orientation.z
+        self.robot_map.qw = intermidiate_robot.pose.orientation.w
+
+    ''' _____________ non update related functions _________________'''
+
+
+    def calculate_robot_angle(self):
+
+        #this function will update the self.robot_map variable
+        self.update_robot_map_values_slow() 
+
+        #euler angle formula for ez
+        self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
+        self.robot_map_angle = math.degrees(self.robot_map_angle)
+
+        # we get angles from -90 to +90 after converting to degrees
+        # we need to check in which quadrant the angle lies to give it a value between 0 to 360
+
+        # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
+        if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
+            self.robot_map_angle = self.robot_map_angle
+
+        # 2nd quadrant = -90 to 0 ; qz = 0.7071068 to 1 ; actual range = 90 to 180
+        elif -90.0 < self.robot_map_angle < 0.0 and 0.7071068 < self.robot_map.qz < 1.0:
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 90.0 
+
+        # 3rd quadrant = 0 to 90 ; qz = else ; actual range = 180 to 270
+        elif 0.0 < self.robot_map_angle < 90.0:
+            self.robot_map_angle = self.robot_map_angle + 180.0
+
+        # 4th quadrant = else ; actual range = 270 to 360
+        else: 
+            self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
+
+    # this funtion takes the target pose of as arguments and calls the move_base_action_servet to move to goal                  
+    def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
+        global comm
+        Goal = MoveBaseGoal()
+        Goal.target_pose.header.frame_id = 'map'
+        Goal.target_pose.pose.position.x = goal_x
+        Goal.target_pose.pose.position.y = goal_y
+        Goal.target_pose.pose.orientation.z = goal_qz
+        Goal.target_pose.pose.orientation.w = goal_qw
+        comm.move_base_action_client.send_goal(Goal, feedback_cb = cb.move_base_action_callback)       
+        comm.move_base_action_client.wait_for_server()
+        # comm.move_base_action_client.wait_for_result()
+        self.state_result = comm.move_base_action_client.get_result()
+
+    # this funtion takes the co-ordinates of the target point and look towards it
+    # the time argument is passes to control the speed of head movement to avoid sudden movements
+    def look_towards(self,x,y,z):
+        global comm
+        goal_point_head = PointHeadActionGoal()
+        goal_point_head.goal.target.point.x = x
+        goal_point_head.goal.target.point.y = y 
+        goal_point_head.goal.target.point.z = z
+        goal_point_head.goal.pointing_frame  = 'xtion_rgb_optical_frame'
+        goal_point_head.goal.target.header.frame_id = 'base_footprint'
+        goal_point_head.goal.min_duration=rospy.Duration(2)
+        comm.pub_point_head.publish(goal_point_head) 
+        rospy.sleep(0.1)
+        comm.pub_point_head.publish(goal_point_head)
+
+    # this funtion is used to print data of the marker whose id is passed
+    # if data is not found it prints none
+    def print_marker(self, id):
+        # id=2000 indicates print them all
+        if id == 2000:
+            
+            for i in range(np.size(self.markers_pose)):
+                if self.markers_pose[i].x != 0:
+                    marker_id = i
+                    x = self.markers_pose[i].x
+                    y = self.markers_pose[i].y
+                    z = self.markers_pose[i].z
+                    qx = self.markers_pose[i].qx
+                    qy = self.markers_pose[i].qy
+                    qz = self.markers_pose[i].qz
+                    qw = self.markers_pose[i].qw
+                    print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
+                    + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
+                    + str(qw))
+        else:
+            for i in range(np.size(self.markers_pose)):
+                if id  == i:
+                    if self.markers_pose[i].x != 0:
+                        marker_id = i
+                        x = self.markers_pose[i].x
+                        y = self.markers_pose[i].y
+                        z = self.markers_pose[i].z
+                        qx = self.markers_pose[i].qx
+                        qy = self.markers_pose[i].qy
+                        qz = self.markers_pose[i].qz
+                        qw = self.markers_pose[i].qw
+                        print('id='+ str(marker_id) +' x=' + str(x) + ' y=' + str(y) + ' z='  
+                        + str(z) + ' qx=' + str(qx)+ ' qy=' + str(qy)+ ' qz=' + str(qz) + ' qw=' 
+                        + str(qw))
+                    else:
+                        print('None')
+
+
+    def hard_code_marker_positions(self):
+
+        '''angles are not hard coded into marker_pose variable because we are not going to use quaternion angles'''
+        #right marker of pick table
+        self.markers_pose[7].x = 2.1922
+        self.markers_pose[7].y = -0.7927
+        self.markers_pose[7].z = 0.6708
+
+        #left marker of pick table
+        self.markers_pose[8].x = 1.542
+        self.markers_pose[8].y = -0.8337
+        self.markers_pose[8].z = 0.691
+
+        self.table_angle = 90
+
+        #pringles drop location
+        self.markers_pose[5].x = 3.269
+        self.markers_pose[5].y = -1.04
+        self.markers_pose[5].z = 0.4723
+        self.pringle_bin_angle = 40*math.pi/180
+
+        #cans drop location
+        self.markers_pose[6].x = -0.168354132679
+        self.markers_pose[6].y = -2.77865477915
+        self.markers_pose[6].z = 0.322488924302
+        self.can_bin_angle = 215*math.pi/180
+
+    def hard_code_marker_positions_simulation(self):
+        '''angles are not hard coded into marker_pose variable because we are not going to use quaternion angles'''
+        #right marker of pick table
+        self.markers_pose[7].x = 0.1923
+        self.markers_pose[7].y = 1.207
+        self.markers_pose[7].z = 0.6708
+
+        #left marker of pick table
+        self.markers_pose[8].x = -0.458
+        self.markers_pose[8].y = 1.166
+        self.markers_pose[8].z = 0.691
+
+        self.table_angle = 90*math.pi/180
+
+        #pringles drop location
+        self.markers_pose[5].x = 1.26
+        self.markers_pose[5].y = 1.0
+        self.markers_pose[5].z = 0.4723
+        self.pringle_bin_angle = 30*math.pi/180
+
+        #cans drop location
+        self.markers_pose[6].x = -2.168
+        self.markers_pose[6].y = -1.78
+        self.markers_pose[6].z = 0.775
+        self.can_bin_angle = 225*math.pi/180
+
+    # calulate the postion of the robot to stand at the given distance infront of table
+    def calculate_table_target_pos(self, dist):
         
+        self.update_all_markers()
+        # x at the center of the table
+        table_target_x = (self.markers_pose[7].x + self.markers_pose[8].x)/2
+
+        # y 0.7 meter ahead of the table 
+        table_target_y = ((self.markers_pose[7].y + self.markers_pose[8].y)/2) - dist
+        print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
+        return table_target_x, table_target_y
+    
+    def calculate_bin_target_pose(self, dist):
+
+        if cb.target_bin ==5:
+            self.bin_angle = self.pringle_bin_angle
+            
+        else:
+            self.bin_angle = self.can_bin_angle
+
+        target_x = self.markers_pose[cb.target_bin].x -  dist*math.cos(self.bin_angle)
+        target_y = self.markers_pose[cb.target_bin].y -  dist*math.sin(self.bin_angle)
+
+        return target_x, target_y
+
+    #this function checks if a marker is visble to the robot
+    # the markers 7 and 8 are checked by default no need to pass them as target_id
+    def check_id_detection(self, target_id):
+        global marker, id
+        marker1 = marker  
+        self.id7_detected = False  
+        self.id8_detected = False
+        self.target_id_detected = False       
+        if marker1 != 0:
+            for i in range(np.size(marker.markers)):    
+                    id = marker1.markers[i].id 
+                    if id == 7:
+                        self.id7_detected = True
+                    elif id == 8:
+                        self.id8_detected = True
+                    elif id == target_id:
+                        self.target_id_detected = True
+
+    def turn_to_target(self, target_angle):
+        #this function gets the current angle of the robot in map frame and stores in robot_map_angle
+        robot.calculate_robot_angle()
+
+        print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
+        #lower limit and upper limit
+        # the robot will stop turning when it reaches the target angle +- limits
+
+        ll = 3
+        ul = 3
+        # the following set of lines handles the sudden transition from 360 to 0,...
+        #  the upper limit becomes x + 360 and lower limit x + 360 -15
+        # the current angle is also x + 360 within 0 to 15
+        if target_angle < ll:
+            target_angle = target_angle + 360
+            if robot.robot_map_angle <ll:
+                current_angle = robot.robot_map_angle + 360
+            else: 
+                current_angle = robot.robot_map_angle
+        else:
+            current_angle = robot.robot_map_angle
+
+        #implement pid type control(just proportional)
+        error = abs(robot.robot_map_angle - current_angle)
+        m = 0.3
+        c = 0.2
+        turning_speed = m* error +c
+        # truncate the speeds above 1 to 1
+        if turning_speed > 1:
+            turning_speed = 1
+
+        # check angle before turning
+        if target_angle > current_angle:
+            move.robot_turn_left(turning_speed)
+            rospy.sleep(0.1)
+            move.robot_turn_left(turning_speed)
+            rospy.sleep(0.1)
+                                          
+        else:
+            move.robot_turn_right(turning_speed) 
+            rospy.sleep(0.1)   
+            move.robot_turn_right(turning_speed) 
+            rospy.sleep(0.1)
+
+        rospy.sleep(0.1)
+
+        if target_angle - ll < current_angle < target_angle + ul:
+            return True
+        else:
+            return False
 
 
-'''................................. state machine ....................................'''
-
-
+'''......................................... state machine .............................................'''
 class StateMachine():
     def __init__(self):
         
@@ -684,7 +680,7 @@ class StateMachine():
         self.Event = self.event.eNone
         self.previous_state = self.state.sInit
 
-        #flags to ensure that the assignment or trasition occurs only ones per loop
+        #flags to ensure that the assignment and trasition occurs only ones per loop
         '''self.assign_function_to_state self.state_transition '''
         self.assign = True
         self.transit = True     
@@ -695,20 +691,23 @@ class StateMachine():
 
         self.state_machine_run = True
 
-
-
-
+    # This function calls the respective function of a state
+    # for eg. if sInit state is active it calles init() function
+    # every function returns an event 
+    # self.assign flag is set to false which will prevent it from calling multiple functions in a single loop
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
             self.Event = function()
             self.assign =False
 
+    # next state will be selected by using previous state and event
     def state_transition(self,PrevState, event, NextState):
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
 
-            #it is important to know previous state when a state can be called by different states
+            # it is important to know previous state in a situation where a ...
+            # single state can be called by different states
             if PrevState != NextState:
                 self.previous_state = PrevState            
 
@@ -719,74 +718,50 @@ class StateMachine():
         eMoving = 3
         eLook78 = 4
         eError = 5
-        eMoveToMarker = 6
-
 
     class state(Enum):
         sInit = 0
-        sGoToPrepose = 1
+        sGoToBin = 1
         sTurnToAngle = 2
         sTaskCompleted = 3
-        sLookToMarker = 4
-        sTurnToTarget = 5
-        sMoveToTarget = 6
-        sTurnToMarker = 7
 
     def state_machine(self): 
        
         while self.state_machine_run:
             self.TimeSliceCounter += 1
 
-            #connect funtions and states here
-            
-            #the assign flag will be set to false once any one assign statement has been executed ...
-            # to avoid repition of assignment in one loop
+            # the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop. 
+            # Same for transit flag - to avoid multiple transitions
             self.assign = True
             self.transit = True
         
-            '''assign_function_to_state(funtion, state)'''
+            '''******** assign_function_to_state(function, state) ********'''
             self.assign_function_to_state(drive.sInit, self.state.sInit)
-            self.assign_function_to_state(drive.go_to_prepose, self.state.sGoToPrepose)
+            self.assign_function_to_state(drive.go_to_bin, self.state.sGoToBin)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(drive.turn_to_angle, self.state.sTurnToAngle)
-            self.assign_function_to_state(drive.look_to_marker, self.state.sLookToMarker)
-            self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
-            self.assign_function_to_state(drive.turn_to_marker, self.state.sTurnToMarker)
 
-            #print current state and event
+            # print current state and event
+            # the print statement should mention the node name in short form at the beginning 
             print('\n bin: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
-            #define state transitions here
-            '''state_transition(self,PrevState, event, NextState):'''
+
+
+            '''******* state_transition(self,PrevState, event, NextState) *******'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToPrepose)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToBin)
 
             #sGoToPrepose
-            self.state_transition(self.state.sGoToPrepose, self.event.eNone, self.state.sGoToPrepose)
-            self.state_transition(self.state.sGoToPrepose, self.event.eMoving, self.state.sGoToPrepose)
-            self.state_transition(self.state.sGoToPrepose, self.event.eTargetReached, self.state.sTurnToAngle)
+            self.state_transition(self.state.sGoToBin, self.event.eNone, self.state.sGoToBin)
+            self.state_transition(self.state.sGoToBin, self.event.eMoving, self.state.sGoToBin)
+            self.state_transition(self.state.sGoToBin, self.event.eTargetReached, self.state.sTurnToAngle)
 
             #sTurnToAngle
             self.state_transition(self.state.sTurnToAngle, self.event.eMoving, self.state.sTurnToAngle)
             self.state_transition(self.state.sTurnToAngle, self.event.eLook78, self.state.sTaskCompleted)
             # self.state_transition(self.state.sTurnToAngle, self.event.eTargetReached, self.state.sTaskCompleted)
-
-            #sLookToMarker
-            self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
-            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
-            self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
-
-            #sTurnToTarget
-
-            self.state_transition(self.state.sTurnToMarker, self.event.eMoving, self.state.sTurnToMarker)
-            self.state_transition(self.state.sTurnToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
-            self.state_transition(self.state.sTurnToMarker, self.event.eMoveToMarker, self.state.sMoveToTarget)
-
-            #sMoveToTarget
-            self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
-            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToMarker)
-            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToMarker)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -795,7 +770,7 @@ class StateMachine():
             sleep(1)
 
 
-
+# these funtions are assigned to the states in FSM, the naming of the states and the corresponding funtions are same
 class DriveToTarget():
     def __init__(self):
         global vel
@@ -805,20 +780,27 @@ class DriveToTarget():
         self.look_x =1.0
         self.look_y =0.0
         self.look_z =1.0
+
+    '''*****  statemachine related functions  ******'''
         
-    
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
         robot.hard_code_marker_positions()
-        x, y = robot.calculate_bin_target_pose(0.8)
+        # callback updates the variable automatically, 
+        #better to make local copy while making calulations or decisions 
         self.local_move_base_result = 0
         return sm.event.eTargetReached
-    
-    def go_to_prepose(self):
+
+    # following method is used to judge the current state of move_base
+    #local_move_base_result:
+    # 0 = no target has been given yet
+    # 2 = the robot is moving
+    # 3 = the robot has reached the destination
+    # else = the move_base failed   
+    def go_to_bin(self):
 
         if self.local_move_base_result  == 0:
-            #home position value
-            # print(robot.bin_angle)
+            #the robot will be positioned 0.7 m infront of bin
             x, y = robot.calculate_bin_target_pose(0.7)
             qw = math.cos(0.5*robot.bin_angle)
             qz = math.sin(0.5*robot.bin_angle)
@@ -850,63 +832,11 @@ class DriveToTarget():
             return sm.event.eLook78
         else:
             return sm.event.eMoving
-        
 
-    def look_to_marker(self):
-        robot.update_all_markers()
-        robot.check_id_detection(cb.target_bin)
-        robot.look_towards(self.look_x, self.look_y, self.look_z) 
-        if robot.target_id_detected == True:
-            return sm.event.eTargetReached
-        
-        elif self.look_z < 0.2:
-            self.look_x = 1.0
-            self.look_y = 0.0
-            self.look_z = 0.8
-            return sm.event.eError
-
-        else:
-            self.look_z -= 0.05
-            return sm.event.eMoving
-        
-        
-           
-
-    def turn_to_marker(self):
-
-        robot.update_all_markers()
-        marker_base = robot.update_marker_base_value(robot.markers_pose[cb.target_bin])
-        print(marker_base.y)
-        if marker_base.y > 0.1:
-            move.robot_turn_left(0.4)
-            return sm.event.eMoving
-        
-        elif marker_base.y < -0.1:
-            move.robot_turn_right(0.4)
-            return sm.event.eMoving
-        
-        else:
-            if sm.previous_state == sm.state.sLookToMarker:
-                return sm.event.eMoveToMarker
-            else:
-                return sm.event.eTargetReached
-        
-            
-    
-    def move_to_target(self):
-        robot.update_robot_map_values()
-
-        robot.update_all_markers()
-        marker_base = robot.update_marker_base_value(robot.markers_pose[cb.target_bin])
-
-        if marker_base.x > 0.7:
-            move.robot_forward(0.3)
-            return sm.event.eMoving
-        else:
-            return sm.event.eTargetReached
-
-
-
+    # if the robot successfully moves to bin  
+    # turn off the state machine
+    # return the result as 'success' to master
+    # reset all the states to default           
     def task_completed(self):
         sm.state_machine_run = False
         sm.State = sm.state.sInit
@@ -918,21 +848,22 @@ class DriveToTarget():
 
 if __name__ == '__main__':
     
-    #objects of all classes are global for everyone to access
+    #objects of all classes are made global
     cb = CallBack() 
     sm = StateMachine()  
     robot = RobotFunctions()
     comm = CommunicationChannels()
     drive = DriveToTarget()
     move = RobotMovement()
-    rospy.init_node('dtive_to_target')
+
     '''rospy related content'''
+    rospy.init_node('drive_to_bin')
     comm.InitAllSubcribers()
     comm.InitAllPublishers()
     comm.InitAllActionClients()
     comm.InitAllActionServers()
-    
-    
-    # goal_point_head = PointHeadActionGoal()
+
+    # note that the action server is also initialized in the rospy related content ...
+    # the server will handle the further process   
     
     rospy.spin()

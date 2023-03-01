@@ -1,0 +1,10 @@
+{
+    "python.autoComplete.extraPaths": [
+        "/home/animesh/catkin_ws/devel/lib/python3/dist-packages",
+        "/opt/ros/noetic/lib/python3/dist-packages",
+        "/home/animesh/colcon_ws/install/zed_interfaces/lib/python3.8/site-packages",
+        "/home/animesh/colcon_ws/install/timestamp/lib/python3.8/site-packages",
+        "/home/animesh/colcon_ws/install/my_package/lib/python3.8/site-packages",
+        "/home/animesh/colcon_ws/install/hunter_msgs/lib/python3.8/site-packages"
+    ]
+}

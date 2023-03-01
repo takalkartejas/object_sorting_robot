@@ -1,4 +1,11 @@
 #!/usr/bin/env python
+
+'''
+Things to note:- 
+1. master refers to pick_and_place_master.py in the comments
+2. comments are made above or inline of the relavant code
+'''
+
 import rospy
 import actionlib
 import numpy as np
@@ -247,11 +254,17 @@ class ProcessData():
                     self.marker_array[id].pose = local_marker.markers[i].pose
                     self.marker_array[id].pose = self.rotate_90(self.marker_array[id].pose) 
                     print( '\nid= ' + str(id) + ' x=' + str(self.marker_array[id].pose.pose.position.x)) 
+
+            self.lower_marker(0.01)
             self.lower_table(0.02)
     
     def lower_table(self, value):
         self.marker_array[7].pose.pose.position.z = self.marker_array[7].pose.pose.position.z - value
         self.marker_array[8].pose.pose.position.z = self.marker_array[8].pose.pose.position.z - value
+
+    def lower_marker(self, value):
+        if cb.id < 5:
+            self.marker_array[cb.id].pose.pose.position.z = self.marker_array[cb.id].pose.pose.position.z - value
 
 class marker_details():
     def __init__(self):
@@ -263,11 +276,14 @@ class marker_details():
 
 if __name__ == '__main__':
 
+    #objects of all classes are made global 
     comm = CommunicationChannels()
     cb   = callback()
     pross = ProcessData()
-    print('here')
+    
+
     rospy.init_node('ex_grasping_pipeline')
+
     comm.InitAllActionClients()
     comm.InitAllPublishers()
     comm.InitAllSubcribers()
