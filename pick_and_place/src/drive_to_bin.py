@@ -680,7 +680,7 @@ class StateMachine():
         self.Event = self.event.eNone
         self.previous_state = self.state.sInit
 
-        #flags to ensure that the assignment or trasition occurs only ones per loop
+        #flags to ensure that the assignment and trasition occurs only ones per loop
         '''self.assign_function_to_state self.state_transition '''
         self.assign = True
         self.transit = True     
@@ -691,20 +691,23 @@ class StateMachine():
 
         self.state_machine_run = True
 
-
-
-
+    # This function calls the respective function of a state
+    # for eg. if sInit state is active it calles init() function
+    # every function returns an event 
+    # self.assign flag is set to false which will prevent it from calling multiple functions in a single loop
     def assign_function_to_state(self,function, state):
         if self.State == state and self.assign == True:        
             self.Event = function()
             self.assign =False
 
+    # next state will be selected by using previous state and event
     def state_transition(self,PrevState, event, NextState):
         if self.State == PrevState and self.Event == event and self.transit == True:
             self.State = NextState
             self.transit = False
 
-            #it is important to know previous state when a state can be called by different states
+            # it is important to know previous state in a situation where a ...
+            # single state can be called by different states
             if PrevState != NextState:
                 self.previous_state = PrevState            
 
@@ -715,74 +718,50 @@ class StateMachine():
         eMoving = 3
         eLook78 = 4
         eError = 5
-        eMoveToMarker = 6
-
 
     class state(Enum):
         sInit = 0
-        sGoToPrepose = 1
+        sGoToBin = 1
         sTurnToAngle = 2
         sTaskCompleted = 3
-        sLookToMarker = 4
-        sTurnToTarget = 5
-        sMoveToTarget = 6
-        sTurnToMarker = 7
 
     def state_machine(self): 
        
         while self.state_machine_run:
             self.TimeSliceCounter += 1
 
-            #connect funtions and states here
-            
-            #the assign flag will be set to false once any one assign statement has been executed ...
-            # to avoid repition of assignment in one loop
+            # the assign flag will be set to false once any one assign statement has been executed ...
+            # to avoid repition of assignment in one loop. 
+            # Same for transit flag - to avoid multiple transitions
             self.assign = True
             self.transit = True
         
-            '''assign_function_to_state(funtion, state)'''
+            '''******** assign_function_to_state(function, state) ********'''
             self.assign_function_to_state(drive.sInit, self.state.sInit)
-            self.assign_function_to_state(drive.go_to_prepose, self.state.sGoToPrepose)
+            self.assign_function_to_state(drive.go_to_bin, self.state.sGoToBin)
             self.assign_function_to_state(drive.task_completed, self.state.sTaskCompleted)
             self.assign_function_to_state(drive.turn_to_angle, self.state.sTurnToAngle)
-            self.assign_function_to_state(drive.look_to_marker, self.state.sLookToMarker)
-            self.assign_function_to_state(drive.move_to_target, self.state.sMoveToTarget)
-            self.assign_function_to_state(drive.turn_to_marker, self.state.sTurnToMarker)
 
-            #print current state and event
+            # print current state and event
+            # the print statement should mention the node name in short form at the beginning 
             print('\n bin: state= ' + str(self.State) + ' event= ' + str(self.Event))
           
-            #define state transitions here
-            '''state_transition(self,PrevState, event, NextState):'''
+
+
+            '''******* state_transition(self,PrevState, event, NextState) *******'''
             #sinit
             self.state_transition(self.state.sInit, self.event.eNone, self.state.sInit)
-            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToPrepose)
+            self.state_transition(self.state.sInit, self.event.eTargetReached, self.state.sGoToBin)
 
             #sGoToPrepose
-            self.state_transition(self.state.sGoToPrepose, self.event.eNone, self.state.sGoToPrepose)
-            self.state_transition(self.state.sGoToPrepose, self.event.eMoving, self.state.sGoToPrepose)
-            self.state_transition(self.state.sGoToPrepose, self.event.eTargetReached, self.state.sTurnToAngle)
+            self.state_transition(self.state.sGoToBin, self.event.eNone, self.state.sGoToBin)
+            self.state_transition(self.state.sGoToBin, self.event.eMoving, self.state.sGoToBin)
+            self.state_transition(self.state.sGoToBin, self.event.eTargetReached, self.state.sTurnToAngle)
 
             #sTurnToAngle
             self.state_transition(self.state.sTurnToAngle, self.event.eMoving, self.state.sTurnToAngle)
             self.state_transition(self.state.sTurnToAngle, self.event.eLook78, self.state.sTaskCompleted)
             # self.state_transition(self.state.sTurnToAngle, self.event.eTargetReached, self.state.sTaskCompleted)
-
-            #sLookToMarker
-            self.state_transition(self.state.sLookToMarker, self.event.eMoving, self.state.sLookToMarker)
-            self.state_transition(self.state.sLookToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
-            self.state_transition(self.state.sLookToMarker, self.event.eError, self.state.sLookToMarker)
-
-            #sTurnToTarget
-
-            self.state_transition(self.state.sTurnToMarker, self.event.eMoving, self.state.sTurnToMarker)
-            self.state_transition(self.state.sTurnToMarker, self.event.eTargetReached, self.state.sTaskCompleted)
-            self.state_transition(self.state.sTurnToMarker, self.event.eMoveToMarker, self.state.sMoveToTarget)
-
-            #sMoveToTarget
-            self.state_transition(self.state.sMoveToTarget, self.event.eMoving, self.state.sMoveToTarget)
-            self.state_transition(self.state.sMoveToTarget, self.event.eError, self.state.sTurnToMarker)
-            self.state_transition(self.state.sMoveToTarget, self.event.eTargetReached, self.state.sTurnToMarker)
 
             #sTaskCompleted
             self.state_transition(self.state.sTaskCompleted, self.event.eTargetReached, self.state.sTaskCompleted)
@@ -809,7 +788,7 @@ class DriveToTarget():
         self.local_move_base_result = 0
         return sm.event.eTargetReached
     
-    def go_to_prepose(self):
+    def go_to_bin(self):
 
         if self.local_move_base_result  == 0:
             #home position value
@@ -846,55 +825,6 @@ class DriveToTarget():
         else:
             return sm.event.eMoving
         
-    def look_to_marker(self):
-        robot.update_all_markers()
-        robot.check_id_detection(cb.target_bin)
-        robot.look_towards(self.look_x, self.look_y, self.look_z) 
-        if robot.target_id_detected == True:
-            return sm.event.eTargetReached
-        
-        elif self.look_z < 0.2:
-            self.look_x = 1.0
-            self.look_y = 0.0
-            self.look_z = 0.8
-            return sm.event.eError
-
-        else:
-            self.look_z -= 0.05
-            return sm.event.eMoving
-        
-
-    def turn_to_marker(self):
-
-        robot.update_all_markers()
-        marker_base = robot.update_marker_base_value(robot.markers_pose[cb.target_bin])
-        print(marker_base.y)
-        if marker_base.y > 0.1:
-            move.robot_turn_left(0.4)
-            return sm.event.eMoving
-        
-        elif marker_base.y < -0.1:
-            move.robot_turn_right(0.4)
-            return sm.event.eMoving
-        
-        else:
-            if sm.previous_state == sm.state.sLookToMarker:
-                return sm.event.eMoveToMarker
-            else:
-                return sm.event.eTargetReached
-             
-    def move_to_target(self):
-        robot.update_robot_map_values()
-
-        robot.update_all_markers()
-        marker_base = robot.update_marker_base_value(robot.markers_pose[cb.target_bin])
-
-        if marker_base.x > 0.7:
-            move.robot_forward(0.3)
-            return sm.event.eMoving
-        else:
-            return sm.event.eTargetReached
-
     def task_completed(self):
         sm.state_machine_run = False
         sm.State = sm.state.sInit
