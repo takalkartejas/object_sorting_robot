@@ -15,7 +15,7 @@ This repository contains a program for a tiago robot which picks up pringle cans
 * Ensure that above mentioned dependencies are met
 * To execute the program it must be ensured that the pc is connected to the robot.
 * Assign the robot's ip address to ROS_IP and ROS_HOSTNAME
-* And also execute following command
+
 
 Add the following line to the `/etc/hosts` file (Use `sudo` to edit this file).
 
@@ -23,6 +23,7 @@ Add the following line to the `/etc/hosts` file (Use `sudo` to edit this file).
 192.168.7.31	tiago-66c tiagoc tiago control embedded
 ```  
 
+* And also execute following command
 ``` bash
 ROS_MASTER_URI=http://tiago-66c:11311
 ```
