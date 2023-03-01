@@ -666,13 +666,12 @@ class StateMachine():
             sleep(1)
 
 
-
+'''............................................ pick and place ...................................................'''
+# these funtions are assigned to the states in FSM, the naming of the states and the corresponding funtions are same
 class PickAndPlace():
     def __init__(self):
-        global vel
-        global comm  
-        global robot
 
+        # robot will look here at beginning 
         self.look_x =1.0
         self.look_y =0.0
         self.look_z =1.0 
@@ -680,10 +679,12 @@ class PickAndPlace():
         self.bin_goal = PickPlaceGoal()
         self.bin_goal.target_id = 5     
     
+    '''*****  statemachine related functions  ******'''
+
     def init(self):
         robot.hard_code_marker_positions()
-        cb.move_base_result = 0
-        rospy.sleep(4)
+        cb.move_base_result = 0  # from topic move_base/result
+        rospy.sleep(4) # it may take time for all nodes and servers to initilaize after launched
         return sm.event.eTargetReached
         
     def drive_to_table(self):
@@ -699,10 +700,11 @@ class PickAndPlace():
     
     
     def drive_to_bin(self):
-        print('here')
         comm.drive_to_bin_action_client.send_goal_and_wait(self.bin_goal)
         return sm.event.eTargetReached
     
+    # the postion of robot must be remaped as we are purely using movebase  
+    # go to 1.3 m infront of table and rotate
     def remap(self):
         robot.update_robot_map_values()
             
@@ -751,42 +753,18 @@ class PickAndPlace():
             sleep(0.5)
         cb.move_base_result = 0
 
-
+        # the remap is called under multiple circumstances by multiple states
+        # remap uses previous state and event to decide the next event
         if sm.previous_state == sm.state.sDrop:
             if sm.Event == sm.event.eTargetReached:
                 return sm.event.eDriveToTable
             else:
-                if self.bin_goal == 6:
-                    angle = 0
-                    qw = math.cos(0.5*angle)
-                    qz = math.sin(0.5*angle)
-                    x = 0.119
-                    y = -2.024
-                    #move to home position
-                    print('going to marker 6 prepose')
-                    robot.move_base_client(x,y,qz,qw) 
-                    while cb.move_base_result  != 3:
-                        sleep(0.5)
-                    cb.move_base_result = 0
                 return sm.event.eDriveToBin
 
         elif sm.previous_state == sm.state.sGrasp:
-            print('grasped')
             if sm.Event == sm.event.eFailed:
                 return sm.event.eDriveToTable
             else:
-                if self.bin_goal == 6:
-                    angle = 0
-                    qw = math.cos(0.5*angle)
-                    qz = math.sin(0.5*angle)
-                    x = 0.119
-                    y = -2.024
-                    #move to home position
-                    print('going to marker 6 prepose')
-                    robot.move_base_client(x,y,qz,qw) 
-                    while cb.move_base_result  != 3:
-                        sleep(0.5)
-                    cb.move_base_result = 0
                 return sm.event.eDriveToBin
             
         elif sm.previous_state == sm.state.sDriveToBin or sm.previous_state == sm.state.sInit or sm.previous_state == sm.state.sDecideMarker:
@@ -796,21 +774,12 @@ class PickAndPlace():
             if sm.Event == sm.event.eFailed:
                 return sm.event.eDriveToTable
             else:
-                if self.bin_goal == 6:
-                    angle = 0
-                    qw = math.cos(0.5*angle)
-                    qz = math.sin(0.5*angle)
-                    x = 0.119
-                    y = -2.024
-                    #move to home position
-                    print('going to marker 6 prepose')
-                    robot.move_base_client(x,y,qz,qw) 
-                    while cb.move_base_result  != 3:
-                        sleep(0.5)
-                    cb.move_base_result = 0
                 return sm.event.eDriveToBin 
 
-
+    # to decide marker to grasp check every marker for the minimal diagonal distance
+    # the diagonal distance in this case is calculated with more bias towards y as seen from the formula
+    # diag = math.sqrt(x**2 + 7*y**2) 
+    # along with the target marker if the target bin is also decided 
     def decide_marker(self):
         current_id = 1
         min_diag = 100

@@ -425,7 +425,7 @@ class RobotFunctions():
         self.robot_map.z =intermidiate_robot.pose.position.z
         self.robot_map.qz = intermidiate_robot.pose.orientation.z
         self.robot_map.qw = intermidiate_robot.pose.orientation.w
-        
+
     ''' _____________ non update related functions _________________'''
 
 
@@ -786,7 +786,7 @@ class DriveToTarget():
         self.look_z =0.8
 
 
-    # statemachine related functions:
+    '''*****  statemachine related functions  ******'''
 
     def sInit(self):
         robot.hard_code_marker_positions()

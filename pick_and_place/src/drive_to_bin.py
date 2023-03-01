@@ -781,7 +781,7 @@ class DriveToTarget():
         self.look_y =0.0
         self.look_z =1.0
 
-    # statemachine related functions:
+    '''*****  statemachine related functions  ******'''
         
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
