@@ -15,17 +15,15 @@ from sensor_msgs.msg import LaserScan                    #scan
 
 #action clients
 from move_base_msgs.msg import MoveBaseAction, MoveBaseGoal, MoveBaseActionFeedback, MoveBaseActionGoal, MoveBaseActionResult
+from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
 
-#action server
+#action servers
 from pick_and_place.msg import PickPlaceAction, PickPlaceGoal, PickPlaceFeedback, PickPlaceActionGoal, PickPlaceResult
 
 #publishers
 from geometry_msgs.msg import Twist #servoing_cmd_vel
 
-#head_controller/point_head_action/goal
-from control_msgs.msg import PointHeadAction, PointHeadActionGoal, PointHeadActionFeedback, PointHeadActionResult, PointHeadGoal
-
-#for states and events
+#to enumarate states and events in FSM
 from enum import Enum 
 
 #transormation
@@ -33,10 +31,7 @@ import tf
 from tf2_ros import TransformStamped
 import tf2_geometry_msgs
 
-# import robot functions class
-from robot_functions import RobotFunctions
-
-#for converting to base_footprint
+#for converting from map to base_footprint
 from geometry_msgs.msg import PoseStamped
 
 
@@ -49,10 +44,7 @@ vel = Twist()
 #all data from amcl_pose topic
 robot_pose = PoseWithCovarianceStamped()
 
-# angle from marker_angle
-angle = 2000
-
-#A flag to start and stop updating marker_pose values continously by the callback
+#A flag to start or stop updating marker_pose values automatically using the callback
 auto_marker_pose_update = False
 
 
