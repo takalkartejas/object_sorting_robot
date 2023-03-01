@@ -3,6 +3,7 @@
 '''
 Things to note:- 
 1. master refers to pick_and_place_master.py in the comments
+2. comments are made before or inline of the relavant code
 
 
 '''
@@ -207,12 +208,12 @@ class CallBack():
 
 
 '''................................. this class handles robot related functions ............................'''
-# None of these functions are states, these funtions are called by the states in the fsm to achieve the desired task
+# None of these functions are states themselves, these funtions are called by the states to achieve the desired task
 class RobotFunctions():
+
     def __init__(self):
-        global marker
 
-
+        #define a datatype to store the postion and orientation 
         class pose():
                 x = 0
                 y = 0
@@ -221,44 +222,45 @@ class RobotFunctions():
                 qy = 0
                 qz = 0
                 qw = 0
-        # a_b = position of a wrt b
-        self.marker_map = pose()
-        self.marker_base = pose()
-        self.robot_map = pose()
-        self.robot_marker = pose()
 
-        '''self.update_all_markers self.print_markers'''
+        # a_b = position of 'a' wrt 'b'
+        self.robot_map = pose()
+
         #use this array to store all positions of markers
         self.markers_pose = [None]*20
-        #this needs to be done so that every element of array has a seperate address
-        # if other object of pose() is passed to an element its adress gets passed ..
-        # causing same adresses and same vales of different elements
+
+        # this needs to be done so that every element of array has a seperate address
+        # if other object of class pose() is passed to an element its adress gets passed ..
+        # causing same adresses and same values of different elements
         for i in range(0,20):
             self.markers_pose[i] = pose()
 
-        '''update robot map values'''
         # for transforming robot frame into map frame to get robot location
-        self.robot_robot = PoseWithCovarianceStamped().pose 
-
+        self.robot_robot = PoseWithCovarianceStamped().pose  # used by update_robot_map_values_slow()
 
     ''' _____________ update related functions _________________'''
 
     def update_all_markers(self):
+        #markers_pose contains position data of all markers, data is arranged in the array as per the id numbers
         global marker
-        marker1 = marker  
-        if marker1 != 0:
-            for i in range(np.size(marker1.markers)):    
-                    id = marker1.markers[i].id 
-                    self.markers_pose[id].x = marker1.markers[i].pose.pose.position.x
-                    self.markers_pose[id].y = marker1.markers[i].pose.pose.position.y
-                    self.markers_pose[id].z = marker1.markers[i].pose.pose.position.z
-                    self.markers_pose[id].qx = marker1.markers[i].pose.pose.orientation.x             
-                    self.markers_pose[id].qy = marker1.markers[i].pose.pose.orientation.y
-                    self.markers_pose[id].qz = marker1.markers[i].pose.pose.orientation.z
-                    self.markers_pose[id].qw = marker1.markers[i].pose.pose.orientation.w               
-         
-    def update_marker_base_value(self, marker_pos):
 
+        # the callback function may update the global variable marker while the for loop is running causing issues
+        # to avoid this create a local variable of marker first 
+        local_marker = marker  
+        if local_marker != 0:
+            for i in range(np.size(local_marker.markers)):    
+                    id = local_marker.markers[i].id 
+                    self.markers_pose[id].x = local_marker.markers[i].pose.pose.position.x
+                    self.markers_pose[id].y = local_marker.markers[i].pose.pose.position.y
+                    self.markers_pose[id].z = local_marker.markers[i].pose.pose.position.z
+                    self.markers_pose[id].qx = local_marker.markers[i].pose.pose.orientation.x             
+                    self.markers_pose[id].qy = local_marker.markers[i].pose.pose.orientation.y
+                    self.markers_pose[id].qz = local_marker.markers[i].pose.pose.orientation.z
+                    self.markers_pose[id].qw = local_marker.markers[i].pose.pose.orientation.w               
+
+    # this function takes marker_pose in map frame as an input arg and returns the pose in base_footprint     
+    def update_marker_base_value(self, marker_pos):
+    
         obj_pose = PoseStamped()
         obj_pose.pose.position.x    = marker_pos.x 
         obj_pose.pose.position.y    = marker_pos.y 
@@ -303,8 +305,9 @@ class RobotFunctions():
 
             return(marker_pos)
             
-
+    #this funtion uses amcl_pose to get the robot position
     def update_robot_map_values(self):
+        
         global robot_pose
         self.robot_map.x = robot_pose.pose.pose.position.x
         self.robot_map.y = robot_pose.pose.pose.position.y
@@ -314,8 +317,11 @@ class RobotFunctions():
 
     def update_robot_map_values_slow(self):
         # it is necessary to get accurate angle repeatedly,...
-        #  it is not using amcl_pose it is using transformation for that....
+        #  this funtion is not using amcl_pose it is using transformation for that....
         #  Amcl pose updates for 10 degree angle rotation which is useless for aligning.
+        # the processing takes time hence the funtion is slow
+
+        #take a 0,0,0, co-ordinate in base_footprint and transform to map frame to get robot position
         self.robot_robot.pose.position.x = 0
         self.robot_robot.pose.position.y = 0
         self.robot_robot.pose.position.z = 0
@@ -350,15 +356,17 @@ class RobotFunctions():
 
 
     def calculate_robot_angle(self):
-        # it is necessary to get accurate angle repeatedly,...
-        #  it is not using amcl_pose it is using transformation for that....
-        #  Amcl pose updates for 10 degree angle rotation which is useless for aligning.
+
+        #this function will update the self.robot_map variable
         self.update_robot_map_values_slow() 
+
         #euler angle formula for ez
         self.robot_map_angle = math.atan((2*(self.robot_map.qw*self.robot_map.qz+self.robot_map.qy*self.robot_map.qx))/(1-2*(self.robot_map.qz**2+self.robot_map.qy**2)))
         self.robot_map_angle = math.degrees(self.robot_map_angle)
-        # we get angles from -90 to +90
+
+        # we get angles from -90 to +90 after converting to degrees
         # we need to check in which quadrant the angle lies to give it a value between 0 to 360
+
         # 1st quadrant = 0 to 90 ; qz = 0 to qz = 0.7071068 ; actual range = 0 to 90
         if 0.0 < self.robot_map_angle < 90.0 and 0.0 < self.robot_map.qz < 0.7071068:
             self.robot_map_angle = self.robot_map_angle
@@ -375,7 +383,7 @@ class RobotFunctions():
         else: 
             self.robot_map_angle = (90.0 + self.robot_map_angle) + 270.0
 
-                    
+    # this funtion takes the target pose of as arguments and calls the move_base_action_servet to move to goal                
     def move_base_client(self,goal_x,goal_y,goal_qz,goal_qw):
         global comm
         Goal = MoveBaseGoal()
@@ -386,9 +394,11 @@ class RobotFunctions():
         Goal.target_pose.pose.orientation.w = goal_qw
         comm.move_base_action_client.send_goal(Goal, feedback_cb = cb.move_base_action_callback)       
         comm.move_base_action_client.wait_for_server()
-        # comm.move_base_action_client.wait_for_result()
+        
         self.state_result = comm.move_base_action_client.get_result()
 
+    # this funtion takes the co-ordinates of the target point and look towards it
+    # the time argument is passes to control the speed of head movement to avoid sudden movements
     def look_towards(self,x,y,z,time):
         global comm
         goal_point_head = PointHeadActionGoal()
@@ -399,9 +409,9 @@ class RobotFunctions():
         goal_point_head.goal.target.header.frame_id = 'base_footprint'
         goal_point_head.goal.min_duration=rospy.Duration(time)
         comm.pub_point_head.publish(goal_point_head) 
-        # rospy.sleep(0.2)
-        # comm.pub_point_head.publish(goal_point_head)
 
+    # this funtion is used to print data of the marker whose id is passed
+    # if data is not found it prints none
     def print_marker(self, id):
         # id=2000 indicates print them all
         if id == 2000:
@@ -440,7 +450,7 @@ class RobotFunctions():
 
     def hard_code_marker_positions(self):
 
-        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        '''angles are not hard coded into marker_pose variable because we are not going to use quaternion angles'''
         #right marker of pick table
         self.markers_pose[7].x = 2.1922
         self.markers_pose[7].y = -0.7927
@@ -466,7 +476,7 @@ class RobotFunctions():
         self.can_bin_angle = 215*math.pi/180
 
     def hard_code_marker_positions_simulation(self):
-        '''angles are not hard coded into marker_pose because we are not going to use quaternion angles'''
+        '''angles are not hard coded into marker_pose variable because we are not going to use quaternion angles'''
         #right marker of pick table
         self.markers_pose[7].x = 0.1923
         self.markers_pose[7].y = 1.207
@@ -491,6 +501,7 @@ class RobotFunctions():
         self.markers_pose[6].z = 0.775
         self.can_bin_angle = 225*math.pi/180
 
+    # calulate the postion of the robot to stand at the given distance infront of table
     def calculate_table_target_pos(self, dist):
         
         self.update_all_markers()
@@ -502,31 +513,8 @@ class RobotFunctions():
         print('\nx= ' + str(table_target_x) + ' y= ' + str(table_target_y))
         return table_target_x, table_target_y
     
-    # def calulate_angle_of_point(self,x2,y2):
-
-    #     self.update_robot_map_values()
-
-    #     x1 = self.robot_map.x
-    #     y1 = self.robot_map.y
-
-    #     #random point along x axis of robot
-    #     x3 = x1 + 1
-    #     y3 = y1
-
-    #     #calculate angle using 3 point method
-    #     d12 = math.sqrt((x2 - x1)**2 + (y2- y1)**2)
-    #     d23 = math.sqrt((x3 - x2)**2 + (y3- y2)**2)
-    #     d13 = math.sqrt((x3 - x1)**2 + (y3- y1)**2)
-
-    #     angle = math.acos((d12**2 + d13**2 - d23**2)/(2*d12*d13))
-    #     angle = angle *180/math.pi
-
-    #     #check quadrant and adjust angle
-    #     if y2 - y1 < 0:
-    #         angle = 360 -angle 
-        
-    #     return angle
-    
+    #this function checks if a marker is visble to the robot
+    # the markers 7 and 8 are checked by default no need to pass them as target_id
     def check_id_detection(self, target_id):
         global marker, id
         marker1 = marker  
@@ -545,12 +533,16 @@ class RobotFunctions():
 
     def turn_to_target(self, target_angle):
 
+        #this function gets the current angle of the robot in map frame and stores in robot_map_angle
         robot.calculate_robot_angle()
+
+
         print('\n target= ' + str(target_angle) + ' angle = ' +  str(robot.robot_map_angle))
         #lower limit and upper limit
+        # the robot will stop turning when it reaches the target angle +- limits
         ll = 3
         ul = 3
-        # the following sert of lines handels the suddent transition from 360 to 0,...
+        # the following set of lines handles the sudden transition from 360 to 0,...
         #  the upper limit becomes x + 360 and lower limit x + 360 -15
         # the current angle is also x + 360 within 0 to 15
         if target_angle < ll:
@@ -562,11 +554,13 @@ class RobotFunctions():
         else:
             current_angle = robot.robot_map_angle
 
-        #implement pid type control
+        #implement pid type control(just proportional)
         error = abs(robot.robot_map_angle - current_angle)
         m = 0.3
         c = 0.2
         turning_speed = m* error +c
+
+        # truncate the speeds above 1 to 1
         if turning_speed > 1:
             turning_speed = 1
 
