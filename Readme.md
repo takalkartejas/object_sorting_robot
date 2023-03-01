@@ -19,6 +19,11 @@ This repository contains a program for a tiago robot which picks up pringle cans
 ``` bash
 ROS_MASTER_URI=http://tiago-66c:11311
 ```
+* also run 
+```bash
+xhost local:root
+```
+* preferably add the above mentioned commands in bashrc
 * run the file docker-compose-robot-tiago-all.yml in the docker folder using docker-compose up
 ``` bash
 docker-compose -f docker/docker-compose-robot-tiago-all.yml up
