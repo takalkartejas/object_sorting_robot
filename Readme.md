@@ -1,11 +1,22 @@
 # Pick and place robot
 
-This repository contains a program for a tiago robot which picks up pringle cans and sode cans and puts them into respective bin. Refer ur [wiki](https://fbe-gitlab.hs-weingarten.de/stud-amr/2022-ws-aamr/tt-213268_tier3/-/wikis/Object-Sorting-Robot) for more information
+This repository contains a program for a tiago robot which picks up pringle cans and sodae cans and puts them into respective bins. Refer ur [wiki](https://fbe-gitlab.hs-weingarten.de/stud-amr/2022-ws-aamr/tt-213268_tier3/-/wikis/Object-Sorting-Robot) for more information
+
+## Dependencies
+* Ubuntu 20.04
+* ROS Noetic
+* Gazebo
+* Python 3.8.10
+* docker 20.10.07
+
 
 ## Getting started
-Short paragraph in which is described, how the project can be started and
-what prerequisites must be fulfilled.
-
+* To execute the program it must be ensured that the pc is connected to the robot.
+* Assign the robots ip address to ROS_IP and ROS_HOSTNAME
+* And also execute following command
+``` bash
+ROS_MASTER_URI=http://tiago-66c:11311
+```
         
       
 ## Problems and solutions
