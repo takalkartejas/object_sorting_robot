@@ -43,6 +43,8 @@ import tf2_geometry_msgs
 feedback_flag = False
 marker = AlvarMarkers()
 
+''' ............................funtions related to all communication protocols.......................'''
+
 class CommunicationChannels():
 
     def __init__(self):
@@ -69,6 +71,7 @@ class CommunicationChannels():
         self.grasp_result = graspResult()
         print('started grasping server')
 
+'''................................... callback related functions.......................................'''
 
 class callback():
 
@@ -98,6 +101,7 @@ class callback():
             comm.grasp_feedback.current_state = 'id out of range'
             comm.grasp_action_server.set_aborted(True)
             
+'''................................. Class that has all the functions related to grasping....................................'''
 
 class ProcessData():
 
@@ -105,6 +109,8 @@ class ProcessData():
         self.marker_array = [None]*20
         for i in range(0,20):
             self.marker_array[i] = marker_details()
+
+    #Main Function that communicates with the grasping server and flexbi pipeline
 
     def start_processing_grasp(self):
         global comm, cb
@@ -139,6 +145,8 @@ class ProcessData():
             self.counter += 1
             sleep(1)
 
+    #Function to detect the markers
+
     def detect_all_markers_detection(self):
         global comm
         success = False
@@ -155,6 +163,8 @@ class ProcessData():
             counter += 1
             sleep(1)
         return(success)
+    
+    #Function to add dimensions and id to the marker
 
     def add_data_to_marker(self, id):
         global comm
@@ -191,6 +201,8 @@ class ProcessData():
         self.marker_array[8].dim.z = 0.0
         self.marker_array[8].id.data = 'marker8'
 
+    #Function to rotate the marker from any position to 90 degrees
+
     def rotate_90(self, marker_pose):
         marker_pose.header.frame_id = 'base_footprint'
         marker_pose.pose.position.x += (self.marker_array[cb.id].dim.x - 0.1) /2 # Setting marker pose to the center of the object.
@@ -207,6 +219,7 @@ class ProcessData():
         #marker_pose.pose.position.x =  marker_pose.pose.position.x*1.05487 + 0.00932
         return marker_pose
 
+    #Function that transforms from map frame to base_footprint
     def transform_to_base_footprint(self, obj_pose):
         # The following lines transform the pose to base footprint frame.
         listener = tf.TransformListener()
@@ -228,6 +241,8 @@ class ProcessData():
         return obj_pose
         #print('\n obj_pose= ' + str(obj_pose))
 
+    #Function to publish grasping goal
+
     def publish_grasping_goal(self, id):
         global comm
         # Set the message goal to send.
@@ -238,7 +253,7 @@ class ProcessData():
         self.grasp_trigger_goal.object_dim_list = [self.marker_array[7].dim, self.marker_array[8].dim, self.marker_array[id].dim] # Array type geometry_msgs/Point32 to store dimensions of objects.
         comm.grasp_trigger_pub.publish(self.grasp_trigger_goal)
 
-
+    #Function to update marker positions
     def update_marker_map_values(self):
         global marker
         local_marker = marker
@@ -257,6 +272,8 @@ class ProcessData():
 
             self.lower_marker(0.01)
             self.lower_table(0.02)
+
+    #Function to lower the height of table and and marker for avoiding overlapping of cans and table
     
     def lower_table(self, value):
         self.marker_array[7].pose.pose.position.z = self.marker_array[7].pose.pose.position.z - value
@@ -266,13 +283,12 @@ class ProcessData():
         if cb.id < 5:
             self.marker_array[cb.id].pose.pose.position.z = self.marker_array[cb.id].pose.pose.position.z - value
 
+#Class for adding data dimension, id and pose to the marker
 class marker_details():
     def __init__(self):
         self.dim = Point32()
         self.id = String ()
         self.pose = PoseStamped()
-
-
 
 if __name__ == '__main__':
 
@@ -290,5 +306,3 @@ if __name__ == '__main__':
     comm.InitAllActionServers()
 
     rospy.spin()
-
-    
