@@ -72,7 +72,7 @@ class CommunicationChannels():
         rospy.Subscriber('/amcl_pose', PoseWithCovarianceStamped , cb.amcl_pose_callback)
         rospy.Subscriber('/marker_angle', Float32 , cb.marker_angle_callback)
         rospy.Subscriber('/scan', LaserScan , cb.scan_callback)
-        rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb)
+        rospy.Subscriber('/move_base/result', MoveBaseActionResult , cb.move_base_cb) #used to know when the robot is moving and when it is successfully reached
 
     def InitAllActionClients(self):
         self.move_base_action_client = actionlib.SimpleActionClient('/move_base', MoveBaseAction)

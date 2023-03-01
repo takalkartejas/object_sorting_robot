@@ -59,6 +59,8 @@ auto_marker_pose_update = False
 global scan
 scan = LaserScan()
 
+
+''' ............................functions related to all communication protocols.......................'''
 class CommunicationChannels():
 
     def __init__(self):
@@ -82,6 +84,47 @@ class CommunicationChannels():
     def InitAllPublishers(self):
         self.pub = rospy.Publisher('servoing_cmd_vel', Twist, queue_size=5)
         self.pub_point_head = rospy.Publisher('head_controller/point_head_action/goal', PointHeadActionGoal, queue_size=5)
+
+
+
+'''................................. callback related functions....................................'''
+class CallBack():
+    def __init__(self):
+        global marker
+        self.move_base_result = 0
+    def marker_angle_callback(self, angle1):
+        global angle
+        angle = angle1.data
+        
+        
+    def actioncallback(self, values):
+        global ResetTSC
+        robot_moving_counter = 0
+        ResetTSC = True
+
+    #callback function for amcl_pose topic
+    def amcl_pose_callback(self, Pose):
+        global robot_pose
+        robot_pose = Pose
+        
+    #callback function for ar_pose_marker topic
+    def ar_pose_marker_callback(self, msg):
+        global marker, look, auto_marker_pose_update
+        marker = msg
+        if auto_marker_pose_update == True:
+            robot.update_all_markers()
+        
+    def scan_callback(self, msg):
+        global scan
+        scan = msg
+
+    def move_base_cb(self, msg):
+        self.move_base_result = msg.status.status
+
+    def table_callback(self,msg):
+        self.table_result = msg
+
+
 
 '''................................. this class handles all laser related functions ............................'''
 class LaserModel(object):
@@ -221,47 +264,6 @@ class RobotMovement(object):
         vel.linear.x =0
         print('turning right fast')
         comm.pub.publish(vel)       
-
-
-
-'''................................. callback related functions....................................'''
-
-class CallBack():
-    def __init__(self):
-        global marker
-        self.move_base_result = 0
-    def marker_angle_callback(self, angle1):
-        global angle
-        angle = angle1.data
-        
-        
-    def actioncallback(self, values):
-        global ResetTSC
-        robot_moving_counter = 0
-        ResetTSC = True
-
-    #callback function for amcl_pose topic
-    def amcl_pose_callback(self, Pose):
-        global robot_pose
-        robot_pose = Pose
-        
-    #callback function for ar_pose_marker topic
-    def ar_pose_marker_callback(self, msg):
-        global marker, look, auto_marker_pose_update
-        marker = msg
-        if auto_marker_pose_update == True:
-            robot.update_all_markers()
-        
-    def scan_callback(self, msg):
-        global scan
-        scan = msg
-
-    def move_base_cb(self, msg):
-        self.move_base_result = msg.status.status
-
-    def table_callback(self,msg):
-        self.table_result = msg
-
 
 
 
