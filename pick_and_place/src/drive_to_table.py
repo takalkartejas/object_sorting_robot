@@ -785,7 +785,8 @@ class DriveToTarget():
         self.look_z =0.8
 
 
-    # statemachine related funtions:
+    # statemachine related functions:
+
     def sInit(self):
         robot.hard_code_marker_positions()
         cb.move_base_result = 0   # from topic move_base/result
@@ -838,7 +839,6 @@ class DriveToTarget():
         # the table is not exactly at 90 degrees
         self.target_angle = 87
         success = robot.turn_to_target(self.target_angle) 
-        #some times states will check which state called them to decide the next event
         if success == True:
             return sm.event.eLook78
         else:

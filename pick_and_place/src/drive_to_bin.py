@@ -780,19 +780,27 @@ class DriveToTarget():
         self.look_x =1.0
         self.look_y =0.0
         self.look_z =1.0
+
+    # statemachine related functions:
         
     def sInit(self):
         robot.look_towards(self.look_x,self.look_y,self.look_z)
         robot.hard_code_marker_positions()
-        x, y = robot.calculate_bin_target_pose(0.8)
+        # callback updates the variable automatically, 
+        #better to make local copy while making calulations or decisions 
         self.local_move_base_result = 0
         return sm.event.eTargetReached
-    
+
+    # following method is used to judge the current state of move_base
+    #local_move_base_result:
+    # 0 = no target has been given yet
+    # 2 = the robot is moving
+    # 3 = the robot has reached the destination
+    # else = the move_base failed   
     def go_to_bin(self):
 
         if self.local_move_base_result  == 0:
-            #home position value
-            # print(robot.bin_angle)
+            #the robot will be positioned 0.7 m infront of bin
             x, y = robot.calculate_bin_target_pose(0.7)
             qw = math.cos(0.5*robot.bin_angle)
             qz = math.sin(0.5*robot.bin_angle)
@@ -824,7 +832,11 @@ class DriveToTarget():
             return sm.event.eLook78
         else:
             return sm.event.eMoving
-        
+
+    # if the robot successfully moves to bin  
+    # turn off the state machine
+    # return the result as 'success' to master
+    # reset all the states to default           
     def task_completed(self):
         sm.state_machine_run = False
         sm.State = sm.state.sInit
