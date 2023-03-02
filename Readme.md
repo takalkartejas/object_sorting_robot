@@ -44,6 +44,11 @@ docker exec -it aamr-tiago-workspace bash
 roslaunch pick_and_place start.launch
 ```
 
+## The file structure
+* The package dropping object containes the node dropping object
+* The package pick_and_place containes the nodes drive_to_table, drive_to_bin and pick_and_place
+* The package grasping pipeline containes the node 'ex_grasping_pipeline'
+
 ## Problems and solutions
 * Problem1 : Grasping pipeline stops responding 
 * Solutions: Restart the dockers
