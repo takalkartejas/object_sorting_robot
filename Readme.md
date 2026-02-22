@@ -1,7 +1,12 @@
 # Pick and place robot
 
 This repository contains a program for a tiago robot which picks up pringle cans and soda cans and puts them into respective bins. The robot uses the aruco marker on the table, cans and bins to locate them.Grasping pipleine, moveit and movebase are used to achieve the end result. Refer our [wiki](https://fbe-gitlab.hs-weingarten.de/stud-amr/2022-ws-aamr/tt-213268_tier3/-/wikis/Object-Sorting-Robot) for more information
-https://github.com/user-attachments/assets/b0f63116-7519-4ebc-a981-be0d4c2e87d2
+<video src="https://github.com/user-attachments/assets/d8ab5b0a-e155-4184-8f1d-fe641157fd9c"
+       controls
+       muted
+       playsinline
+       width="700">
+</video>
 
 ## Dependencies
 * Ubuntu 20.04
